@@ -311,7 +311,7 @@ export function LuckyDrawBoard({ live, rehearsal, closes }: { live: Board; rehea
   /**
    * Every draw of the mode shown cleared: the rehearsal's, or the live draw's (the owner, 2026-11-27: "even im a admin if
    * i want to test in live draw also ... we wanted to test on live too but it show the draw person is the winner"), so
-   * a test on the live screen never stands as a result. The seat given before the draw stays given.
+   * a test on the live screen never stands as a result.
    */
   const clear = async () => {
     const which = mode;
@@ -466,30 +466,7 @@ export function LuckyDrawBoard({ live, rehearsal, closes }: { live: Board; rehea
             {seats.map((c, i) => (
               <li key={i} className="flex flex-wrap items-start gap-x-4 gap-y-2 px-5 py-3.5">
                 <span className="w-16 shrink-0 pt-0.5 text-[12px] font-semibold uppercase tracking-[0.12em] text-[#86868b]">{seatName(round, i + 1)}</span>
-                {c ? (
-                  <Person c={c} onOpen={openPerson} />
-                ) : round === 1 && board.given && board.given.seat === i + 1 ? (
-                  // The seat given before the draw (the owner, 2026-11-27, over this row: "ok mention the seat 5 winner in
-                  // terms and draw place").
-                  <p className="flex-1 pt-0.5 text-[13.5px] text-[#6e6e73]">
-                    Given before the draw (Terms clause 3) to{" "}
-                    <button
-                      type="button"
-                      onClick={() =>
-                        board.given &&
-                        openApplication(board.given.applicationId, board.given.name, board.given.tripId, [
-                          ["Lucky draw", `The draw · Seat ${board.given.seat}, given before the draw (Terms clause 3)${mode === "rehearsal" ? " · rehearsal, doesn't count" : ""}`],
-                        ])
-                      }
-                      className="cursor-pointer font-medium text-[#0058b0] hover:underline"
-                    >
-                      {board.given.name}
-                    </button>{" "}
-                    <span className="tabular-nums text-[#86868b]">{board.given.tripId}</span>. The press that fills it brings them in; nobody is drawn for it.
-                  </p>
-                ) : (
-                  <p className="flex-1 pt-0.5 text-[13.5px] text-[#86868b]">Open: the next draw takes it.</p>
-                )}
+                {c ? <Person c={c} onOpen={openPerson} /> : <p className="flex-1 pt-0.5 text-[13.5px] text-[#86868b]">Open: the next draw takes it.</p>}
                 {c && (
                   <button type="button" onClick={() => setAsk({ kind: "release", card: c })} disabled={busy} className={`${pillButton} bg-white hover:bg-black/[0.02]`}>
                     <UserX size={14} /> Can&rsquo;t take part
@@ -748,9 +725,8 @@ function Person({ c, onOpen }: { c: DrawCardFull; onOpen: (c: DrawCardFull) => v
         </a>
         <span className="text-[#86868b]"> · {[c.city, c.country].filter(Boolean).join(", ")}</span>
       </p>
-      <p className="mt-0.5 text-[12px] text-[#86868b]" title={c.given ? undefined : `Who was in the draw (sha256 of their Trip IDs in order): ${c.poolHash}`}>
-        Draw {c.number} · {fmtWhen(c.drawnAt)} by {c.drawnBy}
-        {c.given ? "" : ` · from ${count.format(c.poolSize)} in the draw`}
+      <p className="mt-0.5 text-[12px] text-[#86868b]" title={`Who was in the draw (sha256 of their Trip IDs in order): ${c.poolHash}`}>
+        Draw {c.number} · {fmtWhen(c.drawnAt)} by {c.drawnBy} · from {count.format(c.poolSize)} in the draw
       </p>
     </div>
   );

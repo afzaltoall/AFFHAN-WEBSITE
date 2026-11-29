@@ -64,8 +64,6 @@ test("Lucky draw shows the draw's people, every status, with an audit by the Ter
   assert.match(audit, /repeats: passport\.length - inDraw,/, "one a number: what the draw's own count leaves of the rest");
   assert.match(audit, /fetch\("\/api\/admin\/lucky-draw\/board\/\?mode=live", \{ cache: "no-store" \}\)/);
   assert.match(audit, /board\.toDraw \+ board\.drawn === f\.inDraw/);
-  // The seat given before the draw (Terms clause 3) is never said here (the owner: "just mention in terms thats it").
-  assert.doesNotMatch(audit, /given/i);
   // The export says it of every row.
   assert.match(board, /"Referral code", "In the lucky draw",/);
   assert.match(board, /yes\(inDrawOf\.get\(r\.id\) === true\),/);

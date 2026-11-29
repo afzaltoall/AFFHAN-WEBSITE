@@ -299,7 +299,7 @@ export function DrawWall({ mode, closes, onFail }: { mode: DrawMode | null; clos
     const stage = stageRef.current;
     const pool = poolRef.current;
     if (!stage || !pool || !board) return;
-    const w = wallOf(pool, board.cards, board.given?.tripId ?? null);
+    const w = wallOf(pool, board.cards);
     stage.setRows(w.entries, w.gold);
   }, []);
 
@@ -400,11 +400,8 @@ export function DrawWall({ mode, closes, onFail }: { mode: DrawMode | null; clos
       if (running && stage) {
         // Seats 1 to 3 of every round are drawn from the first 1,540 applications (the owner, 2026-11-23; Terms clause
         // 3): the light moves over their names only, so it never passes anyone who could not be drawn for that seat.
-        // The seat given before the draw runs as every press does (the owner, 2026-11-27: "show the draw same as
-        // everyone shuffling"): its holder has been in that seat on the screen from the start, so the room knows whose
-        // it is before the light lands.
         const pool = poolRef.current;
-        if (seatFromFirstGroup(c.seat) && pool) stage.drawFrom(wallOf(pool, board.cards, board.given?.tripId ?? null).entries.filter((e) => inFirstGroup(e[0])));
+        if (seatFromFirstGroup(c.seat) && pool) stage.drawFrom(wallOf(pool, board.cards).entries.filter((e) => inFirstGroup(e[0])));
         stage.land(stage.ensure([c.tripId, c.name, c.city, c.country]));
         // Their gift and pass made while the names slow, so the stop itself is never held up.
         stage.prepare(c);
@@ -837,7 +834,7 @@ export function DrawWall({ mode, closes, onFail }: { mode: DrawMode | null; clos
           ? { text: "This screen's pass has ended. Open it again from the console.", trouble: true }
           : empty
             ? { text: "Everyone in the draw has been drawn." }
-            : card && phase === "drawn" && !card.given
+            : card && phase === "drawn"
               ? { text: `Drawn at random · ${AT.format(new Date(card.drawnAt))}` }
               : { text: "" });
 
@@ -940,20 +937,16 @@ export function DrawWall({ mode, closes, onFail }: { mode: DrawMode | null; clos
           <ol className="lw-seats" aria-label={inWaitingList(round) ? `Waiting list, numbers ${waitingNo(round, 1)} to ${waitingNo(round, DRAW_SEATS)}` : "The draw: the five seats"}>
             {seats.map((id, i) => {
               const c = id ? byId.get(id) : null;
-              // The seat given before the draw shows its holder from the start (the owner, 2026-11-27: "mention the seat 5
-              // winner in terms and draw place"), so its press can run as every press does: the room knows whose it is.
-              const held = !c && round === 1 && board?.given?.seat === i + 1 ? board.given : null;
-              const who = c ?? held;
               const mark = seatMark(round, i + 1);
               return (
-                <li key={i} ref={seatRefs[i]} className="lw-seat" data-filled={who ? "" : undefined} data-landed={c && c.id === landed ? "" : undefined}>
+                <li key={i} ref={seatRefs[i]} className="lw-seat" data-filled={c ? "" : undefined} data-landed={c && c.id === landed ? "" : undefined}>
                   <p className="lw-seat-n">
                     <span>{mark.word}</span> <b>{mark.n}</b>
                   </p>
-                  {who ? (
+                  {c ? (
                     <>
-                      <SeatName name={who.name} />
-                      <p className="lw-seat-meta">{fromOf(who.city, who.country)}</p>
+                      <SeatName name={c.name} />
+                      <p className="lw-seat-meta">{fromOf(c.city, c.country)}</p>
                     </>
                   ) : (
                     <>

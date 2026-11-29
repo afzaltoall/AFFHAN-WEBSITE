@@ -1403,9 +1403,7 @@ function FilterPanel({
  * valid passport and one chance a mobile number (the owner: "make the valid passport persons only come"). That number
  * is the draw's own (each row's inDraw, from its query), and so is checked here twice: against the answers above it
  * (what is left after the passport, less those whose mobile number applied earlier) and against the Lucky draw page's
- * count. Over every application, whatever the filters show. The draw's fifth place, given before it (Terms clause 3),
- * is never said here (the owner, 2026-11-27: "dont show in here ... just mention in terms thats it simple"): its
- * holder is one of those in the draw.
+ * count. Over every application, whatever the filters show.
  */
 function DrawAudit({ rows }: { rows: ListApplication[] }) {
   const f = useMemo(() => {

@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 /**
  * Every draw of one mode cleared (?mode=live|rehearsal), so its next draw starts again from seat 1: the rehearsal's
  * after practice, the live draw's after a test on the live screen (the owner, 2026-11-27: "even im a admin if i want to
- * test in live draw also"). The other mode and the seat given before the draw are never touched. The admin's own
+ * test in live draw also"). The other mode is never touched. The admin's own
  * session only, never the TV's pass.
  */
 export async function DELETE(req: NextRequest) {

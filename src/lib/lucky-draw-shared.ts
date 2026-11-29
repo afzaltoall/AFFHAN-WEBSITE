@@ -39,30 +39,6 @@ export function inTheDraw(a: { hasPassport: boolean }): boolean {
 }
 
 /**
- * A seat of the draw given before it (the owner, 2026-11-27: "we already make a lucky draw the person have to come in
- * seat 5 he is already selected and a winner too"; Terms clause 3 says so). That seat of round 1 is theirs: the press
- * that would fill it brings them in, and no other draw can take them. Stored as a TripDraw row of mode "given", its
- * number the seat (lib/server/lucky-draw.ts). While they are still to come in a mode the board names the seat and who
- * holds it, and the TV shows them in it from the start (the owner, the same day: "mention the seat 5 winner in terms
- * and draw place ... now show the draw same as everyone shuffling"), so its press can run the draw's own shuffle and
- * search: the room already sees whose seat it is, as a host placed in A1 is shown before a World Cup draw. Their Trip
- * ID only keeps them off the wall until then; it is never shown.
- */
-export interface GivenSeat {
-  seat: number;
-  tripId: string;
-  name: string;
-  city: string;
-  country: string;
-}
-
-/** The same for the console: whose it is, to open their application. */
-export interface GivenSeatFull extends GivenSeat {
-  applicationId: string;
-  phone: string;
-}
-
-/**
  * One person in the draw as the console lists them (the owner, 2026-11-25: "show the overall the list of lucky draw set
  * persons to see"): their application (its panel opens from the name), Trip ID, name, city, country, mobile and when
  * they applied. The console's alone: the TV's list (DrawPoolEntry) never has a mobile number.
@@ -97,11 +73,6 @@ export interface DrawCardPublic {
   seat: number | null;
   /** Released by the team (can't take part), or taken out as spam or deleted since: no longer holds a seat. */
   out: boolean;
-  /**
-   * A seat given before the draw (GivenSeat), not drawn: nobody was drawn from (its row's pool size is 0, which a draw's
-   * never is). The screen, which showed them in that seat from the start, never says "drawn at random" of them.
-   */
-  given: boolean;
 }
 
 /** The same draw for the console: who it is and how to reach them, who drew and who released. */
@@ -135,8 +106,6 @@ export interface DrawBoard<C extends DrawCardPublic = DrawCardPublic> {
   applicationsOpen: boolean;
   /** False when the draw's table is not in this database yet (its migration not applied). */
   ready: boolean;
-  /** The draw's seat given before it, while its holder is still to come in this mode (GivenSeat); null otherwise. */
-  given: (C extends DrawCardFull ? GivenSeatFull : GivenSeat) | null;
 }
 
 /**

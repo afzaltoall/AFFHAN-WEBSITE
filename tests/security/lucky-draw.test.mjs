@@ -138,12 +138,12 @@ test("the TV screen never holds a mobile number: the pass and the screen's own r
 
 test("who is in the draw: a valid passport, not spam or deleted, once per mobile number, not already drawn in this mode", () => {
   const server = read("src/lib/server/lucky-draw.ts");
-  const pool = /const pool = \(mode: DrawMode, drawn = true, drawable = false\) => Prisma\.sql`([\s\S]*?)`;/.exec(server);
+  const pool = /const pool = \(mode: DrawMode, drawn = true\) => Prisma\.sql`([\s\S]*?)`;/.exec(server);
   assert.ok(pool, "the pool is one query");
   const q = pool[1];
   assert.match(q, /SELECT DISTINCT ON \(COALESCE\(a\."customerKey", a\."id"\)\)/);
   assert.match(q, /a\."status" NOT IN \('spam', 'deleted'\)/);
-  assert.match(q, /AND a\."hasPassport" = true\$\{drawn \? notDrawn\(mode\) : Prisma\.empty\}\$\{drawable \? notGiven : Prisma\.empty\}/);
+  assert.match(q, /AND a\."hasPassport" = true\$\{drawn \? notDrawn\(mode\) : Prisma\.empty\}/);
   assert.doesNotMatch(q, /businessStatus|referralCode|referrerId/, "the business answer and an employee's link no longer matter (2026-11-27)");
   const notDrawn = /const notDrawn = \(mode: DrawMode\) => Prisma\.sql`([\s\S]*?)`;/.exec(server);
   assert.ok(notDrawn);
@@ -154,10 +154,8 @@ test("who is in the draw: a valid passport, not spam or deleted, once per mobile
   assert.match(server, /SELECT count\(\*\)::int AS n FROM \(\$\{pool\(mode, false\)\}\) p/);
   assert.match(server, /if \(!isMissingTable\(e\)\) throw e;\s*ready = false;\s*\[cols\] = await prisma\.\$queryRaw<PoolArrays\[\]>\(poolArrays\(mode, false\)\);/);
   // The draw's own read of it never leaves anyone drawn in.
-  // The Trip IDs a draw chooses from are the pool's, all of it or (seats 1 to 3, 2026-11-23) its first 1,540 only, never
-  // anyone given a seat before the draw (2026-11-27).
-  assert.match(server, /const poolTripIds = \(mode: DrawMode, first = false\) =>\s*first\s*\? Prisma\.sql`SELECT array_agg\(p\."referenceNo"\) FROM \(\$\{pool\(mode, true, true\)\}\) p WHERE p\."referenceNo" BETWEEN \$\{FIRST_GROUP_FROM\} AND \$\{FIRST_GROUP_TO\}`\s*: Prisma\.sql`SELECT array_agg\(p\."referenceNo"\) FROM \(\$\{pool\(mode, true, true\)\}\) p`;/);
-  assert.equal(server.match(/pool\(mode, true, true\)/g).length, 2, "drawable only where a draw chooses");
+  // The Trip IDs a draw chooses from are the pool's, all of it or (seats 1 to 3, 2026-11-23) its first 1,540 only.
+  assert.match(server, /const poolTripIds = \(mode: DrawMode, first = false\) =>\s*first\s*\? Prisma\.sql`SELECT array_agg\(p\."referenceNo"\) FROM \(\$\{pool\(mode\)\}\) p WHERE p\."referenceNo" BETWEEN \$\{FIRST_GROUP_FROM\} AND \$\{FIRST_GROUP_TO\}`\s*: Prisma\.sql`SELECT array_agg\(p\."referenceNo"\) FROM \(\$\{pool\(mode\)\}\) p`;/);
 });
 
 test("a draw: one at a time under the draw's lock, once per press, chosen by the system's cryptographic random numbers", () => {
@@ -181,14 +179,14 @@ test("a draw: one at a time under the draw's lock, once per press, chosen by the
 
 // 2026-11-27, the owner: "even im a admin if i want to test in live draw also ... we wanted to test on live too but it
 // show the draw person is the winner". Clear takes away every draw of the mode shown, live too, under the draw's lock;
-// never the other mode's, never the seat given before the draw; and the TV starts its numbering again.
-test("Clear takes one mode's draws, live or rehearsal, never the other's or the seat given before the draw", () => {
+// never the other mode's; and the TV starts its numbering again.
+test("Clear takes one mode's draws, live or rehearsal, never the other's", () => {
   const server = read("src/lib/server/lucky-draw.ts");
   const fn = server.slice(server.indexOf("export async function clearDraws("), server.indexOf("export async function drawModeOf("));
   assert.match(fn, /await tx\.\$queryRaw\(DRAW_LOCK\);\s*return tx\.\$executeRaw`DELETE FROM "TripDraw" WHERE "mode" = \$\{mode\}`;/);
   assert.equal((server.match(/DELETE FROM "TripDraw"/g) ?? []).length, 1, "the one delete of draws");
   const route = read(`${API}/clear/route.ts`);
-  assert.match(route, /if \(!isDrawMode\(mode\)\) return NextResponse\.json\(\{ error: "Which draw: live or rehearsal\?" \}, \{ status: 400 \}\);/, "only live or rehearsal: never the given seat's mode");
+  assert.match(route, /if \(!isDrawMode\(mode\)\) return NextResponse\.json\(\{ error: "Which draw: live or rehearsal\?" \}, \{ status: 400 \}\);/, "only live or rehearsal");
   assert.match(route, /export async function DELETE\(/);
   assert.doesNotMatch(route, /export async function (GET|POST|PUT|PATCH)\(/);
   const board = read("src/components/admin/LuckyDrawBoard.tsx");
@@ -300,7 +298,7 @@ test("seats 1–3 from the first 1,540 applications, seats 4–5 from everyone, 
   const server = read("src/lib/server/lucky-draw.ts");
   const draw = server.slice(server.indexOf("export async function drawOne("), server.indexOf("const DRAW_LOCK") > server.indexOf("export async function drawOne(") ? server.indexOf("const DRAW_LOCK") : server.indexOf("export async function releaseDraw("));
   const lock = draw.indexOf("await tx.$queryRaw(DRAW_LOCK);");
-  const seat = draw.indexOf("const { round, seat } = seatOfNextDraw(");
+  const seat = draw.indexOf("const { seat } = seatOfNextDraw(");
   const pool = draw.indexOf("${poolTripIds(mode, first)}");
   assert.ok(lock > 0 && seat > lock && pool > seat, "the lock, then the seat, then the pool of that seat's group");
   assert.match(draw, /const first = seatFromFirstGroup\(seat\);/);
@@ -314,8 +312,7 @@ test("seats 1–3 from the first 1,540 applications, seats 4–5 from everyone, 
   assert.match(shared, /export const FIRST_GROUP_SEATS = 3;/);
   assert.match(shared, /export const FIRST_GROUP_FROM = "TRIP-26-00001";/);
   assert.match(shared, /export const FIRST_GROUP_TO = "TRIP-26-01540";/);
-  // What the Terms say is what is done: three from the first 1,540, the fourth from everyone (the fifth given before the
-  // draw, 2026-11-27), equal within each.
+  // What the Terms say is what is done: three from the first 1,540, two from everyone, equal within each.
   const terms = JSON.stringify(TRIP_TERMS.sections.find((x) => x.n === 3));
   assert.match(terms, /Three of the five places are drawn from the eligible applicants among the first 1,540 applications received \(12 to 29 October 2026\)\. The other two places are drawn from all eligible applicants\./);
   assert.match(terms, /Within each of these draws, every eligible applicant has an equal chance of being selected\./);
@@ -323,7 +320,7 @@ test("seats 1–3 from the first 1,540 applications, seats 4–5 from everyone, 
   assert.equal(TRIP_TERMS.updated, "27 November 2026");
   // The TV: for seats 1 to 3 the light moves over the group's names only, swapped in while every ticket is face down.
   const wall = read("src/components/lucky-draw/wall/DrawWall.tsx");
-  assert.match(wall, /if \(seatFromFirstGroup\(c\.seat\) && pool\) stage\.drawFrom\(wallOf\(pool, board\.cards, board\.given\?\.tripId \?\? null\)\.entries\.filter\(\(e\) => inFirstGroup\(e\[0\]\)\)\);/);
+  assert.match(wall, /if \(seatFromFirstGroup\(c\.seat\) && pool\) stage\.drawFrom\(wallOf\(pool, board\.cards\)\.entries\.filter\(\(e\) => inFirstGroup\(e\[0\]\)\)\);/);
   const stage = read("src/components/lucky-draw/wall/stage.ts");
   assert.match(stage, /private placeNames\(r: Run, i: number\) \{\s*if \(r\.group\) \{/);
   assert.match(read(`${API}/draw/route.ts`), /if \(drawn\.reason === "empty_first"\)/);
@@ -444,12 +441,10 @@ test("a valid passport is the one rule, as the Terms say, and the summary says i
 });
 
 // 2026-11-27, the owner: "we already make a lucky draw the person have to come in seat 5 he is already selected and a
-// winner too"; then, of the ways it could be shown honestly, "3": seat 5 a real draw like the other four. So the Terms
-// give no seat and say all five are drawn, and no seat is given (the live row was deleted). The way a seat can be given
-// stays, unused and tested, for a seat the Terms give openly: the server draws nobody for it and never draws its holder
-// for another seat; the TV shows its holder in that seat from the start, so its press runs the draw's own shuffle and
-// search without showing a random pick that was never made; "Drawn at random" is never said of it.
-test("all five places are drawn, as the Terms say; a seat given before the draw, should the Terms give one, is shown in it from the start", () => {
+// winner too"; then, of the ways it could be shown honestly, "3": seat 5 a real draw like the other four; and on
+// 2026-11-29, of the way to give a seat that was left unused, "remove that". So every seat is drawn: the Terms give
+// none and say all five are drawn, and no code can give one.
+test("all five places are drawn, as the Terms say, and nothing in the code can give a seat before the draw", () => {
   const terms = JSON.stringify(TRIP_TERMS.sections.find((x) => x.n === 3));
   assert.doesNotMatch(terms, /already been given|four drawn winners|randomly selects the four/);
   assert.match(terms, /The five winners are selected through a digital random-selection process\./);
@@ -458,47 +453,22 @@ test("all five places are drawn, as the Terms say; a seat given before the draw,
   assert.match(legal, /\{ label: "Selection", value: `\$\{TRIP_FACTS\.winners\} winners, by random draw`, n: 3 \},/);
   assert.match(legal, /<KeyFact label="By random draw" value=\{`\$\{TRIP_FACTS\.winners\} winners`\}/);
   assert.match(read("src/components/TripLegal/ConsentGate.tsx"), /\{ label: "Selection", value: `\$\{TRIP_FACTS\.winners\} winners, random draw`, clause: 3 \},/);
-  // The server: a given seat is a row of its own mode; the press for that seat (round 1) brings its holder in, with a
-  // pool of 0, before anyone could be chosen; no draw ever chooses them.
+  // The server: every row it writes is a draw, chosen by crypto.randomInt from the seat's group; no other insert.
   const server = read("src/lib/server/lucky-draw.ts");
-  assert.match(server, /const GIVEN = "given";/);
-  assert.match(server, /const notGiven = Prisma\.sql`[\s\S]*?g\."mode" = \$\{GIVEN\}[\s\S]*?b\."customerKey" = a\."customerKey"/);
+  assert.doesNotMatch(server, /"given"|GIVEN|notGiven|givenToCome|GivenSeat|poolSize === 0/);
+  assert.equal((server.match(/INSERT INTO "TripDraw"/g) ?? []).length, 1, "one way a row is written: a draw");
   const draw = server.slice(server.indexOf("export async function drawOne("), server.indexOf("export async function releaseDraw("));
-  const given = draw.indexOf("if (round === 1) {");
-  const choose = draw.indexOf("crypto.randomInt(everyone.length)");
-  assert.ok(given > draw.indexOf("seatOfNextDraw(") && given < choose, "the seat first, then the given seat, then a choice");
-  assert.match(draw, /FROM \(\$\{givenToCome\(mode\)\}\) x WHERE x\."seat" = \$\{seat\} LIMIT 1/);
-  assert.match(draw, /clock_timestamp\(\) AT TIME ZONE 'UTC', \$\{by\}, 0, '', \$\{requestId\}`;\s*return \{ ok: true, id, again: false \};/, "a pool of 0: nobody drawn from");
-  assert.match(server, /given: r\.poolSize === 0,/, "a card is given when nobody was drawn from");
-  assert.match(draw, /if \(!everyone\.length\) return \{ ok: false, reason: first \? "empty_first" : "empty" \};/, "a draw from nobody is refused, so a pool of 0 is only ever a given seat");
-  // The TV's board names the holder (name, city, country: what the screen shows of everyone; the Trip ID only to keep
-  // them off the wall), and the TV shows them in their seat, as a filled seat, until their press fills it.
-  assert.match(server, /given: g && givenOpen \? \{ seat: g\.seat, tripId: g\.referenceNo, name: personName\(g\.fullName\), city: personName\(g\.city\), country: g\.country \} : null,/);
+  assert.ok(draw.indexOf("crypto.randomInt(everyone.length)") < draw.indexOf('INSERT INTO "TripDraw"'), "chosen, then written");
+  assert.doesNotMatch(read("src/lib/lucky-draw-shared.ts"), /GivenSeat|given:/);
+  // The TV and the console: every seat as every other; the wall is everyone in the draw and the winners.
   const wall = read("src/components/lucky-draw/wall/DrawWall.tsx");
-  assert.match(wall, /const held = !c && round === 1 && board\?\.given\?\.seat === i \+ 1 \? board\.given : null;\s*const who = c \?\? held;/);
-  assert.match(wall, /data-filled=\{who \? "" : undefined\}/);
-  assert.match(wall, /<SeatName name=\{who\.name\} \/>\s*<p className="lw-seat-meta">\{fromOf\(who\.city, who\.country\)\}<\/p>/);
-  // Its press: the shuffle, the search and the landing, as every press; never "Drawn at random" of them.
-  assert.match(wall, /const running = startRunning\(nextWords\(board, isStarted\(board\)\)\);/);
-  assert.match(wall, /const running = startRunning\(before \? nextWords\(before, isStarted\(before\)\) : "Drawing"\);/);
-  assert.match(wall, /if \(running && stage\) \{[\s\S]*?stage\.land\(stage\.ensure\(\[c\.tripId, c\.name, c\.city, c\.country\]\)\);/);
-  assert.doesNotMatch(wall, /startGiven|GIVEN_HOLD_MS|givenNext|stage\.halt\(\);\s*await running;/);
-  assert.match(wall, /card && phase === "drawn" && !card\.given\s*\? \{ text: `Drawn at random/);
-  // Every word as for everyone: the same button, the same open seats.
-  assert.doesNotMatch(wall, /givenNow|openWord|"Reveal"|Revealing|"To come"/);
-  assert.match(wall, /<p className="lw-seat-name" data-open>\s*To be drawn\s*<\/p>/);
-  // Off the wall until their press, so the light never passes them while another seat is drawn.
-  assert.equal(wall.match(/wallOf\(pool, board\.cards, board\.given\?\.tripId \?\? null\)/g).length, 2, "the wall, and the first group's light");
-  assert.match(read("src/components/lucky-draw/wall/drum.ts"), /for \(const e of pool\) if \(e\[0\] !== given\) byId\.set\(e\[0\], e\);/);
-  // The console: seat 5's row names its holder (the owner, over it: "ok mention the seat 5 winner in terms and draw
-  // place"); nothing else of it there or in Participants.
+  assert.doesNotMatch(wall, /\.given\b|const who = |startGiven|GIVEN_HOLD_MS/);
+  assert.match(wall, /card && phase === "drawn"\s*\? \{ text: `Drawn at random/);
+  assert.match(read("src/components/lucky-draw/wall/drum.ts"), /export function wallOf\(pool: readonly DrawPoolEntry\[\], cards: readonly DrawCardPublic\[\]\): WallList \{/);
   const consoleBoard = read("src/components/admin/LuckyDrawBoard.tsx");
-  assert.match(consoleBoard, /\) : round === 1 && board\.given && board\.given\.seat === i \+ 1 \? \(/);
-  assert.match(consoleBoard, /\. The press that fills it brings them in; nobody is drawn for it\./);
-  assert.doesNotMatch(consoleBoard, /givenLead|givenNext|Brought in|nobody drawn \(Terms|stays given before|, given before the draw"/);
-  assert.match(consoleBoard, /\{c\.given \? "" : ` · from \$\{count\.format\(c\.poolSize\)\} in the draw`\}/);
-  const participants = read("src/components/admin/TripApplicationsBoard.tsx");
-  assert.doesNotMatch(participants, /given before the draw|was given/i);
+  assert.doesNotMatch(consoleBoard, /\.given|[Gg]iven before/);
+  assert.match(consoleBoard, /\{c \? <Person c=\{c\} onOpen=\{openPerson\} \/> : <p className="flex-1 pt-0\.5 text-\[13\.5px\] text-\[#86868b\]">Open: the next draw takes it\.<\/p>\}/);
+  assert.ok(!fs.existsSync(new URL("../lucky-draw/given-seat.test.mjs", import.meta.url)));
 });
 
 test("the TV's plate fits the screen the page really has, bars and all: measured, never vh alone", () => {
