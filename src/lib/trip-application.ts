@@ -22,8 +22,8 @@
  * model.
  *
  * NOTHING HERE SCORES, RANKS OR ORDERS APPLICANTS. The answers are for
- * administering the application. The five winners (and any reserves) are
- * drawn at random from the eligible applications (Terms, clause 3); no
+ * administering the application. The five winners are drawn at random
+ * from the eligible applications (Terms, clause 3); no
  * answer, business or otherwise, has any part in that, and running a business
  * is not a condition of applying.
  */

@@ -34,6 +34,8 @@ export async function POST(req: Request) {
     const by = actor.kind === "screen" ? `${actor.name} (TV screen)` : actor.name;
     const drawn = await drawOne(mode, body.requestId.toLowerCase(), by);
     if (!drawn.ok) {
+      // Five winners and no more (the owner, 2026-11-30: "there is no waiting list only 5 winners").
+      if (drawn.reason === "complete") return NextResponse.json({ error: "All five winners have been drawn.", reason: "complete" }, { status: 409 });
       if (drawn.reason === "empty") return NextResponse.json({ error: "Everyone in the draw has been drawn.", reason: "empty" }, { status: 409 });
       return NextResponse.json({ error: "The draw is not set up on this database yet.", reason: "not_ready" }, { status: 503 });
     }

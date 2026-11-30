@@ -4,14 +4,9 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { Maximize2, Minimize2, Volume2, VolumeX } from "lucide-react";
 import {
   DRAW_SEATS,
-  inWaitingList,
-  nextPlace,
-  nextRoundWords,
-  placeWords,
-  roundFull,
-  roundName,
-  seatMark,
-  waitingNo,
+  drawComplete,
+  nextSeat,
+  seatWords,
   type DrawBoard,
   type DrawCardPublic,
   type DrawMode,
@@ -72,25 +67,24 @@ function pressId(): string {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 
-/**
- * The words over the wall (the owner, 2026-11-25: the first five are the draw, the rest a waiting list; lucky-draw-shared
- * inWaitingList): who was just drawn, "Seat 3 of 5" or "Waiting list · No. 6".
- */
+/** The words over the wall: who was just drawn, "Seat 3 of 5". */
 function drawnWords(c: DrawCardPublic): string {
-  return c.seat ? placeWords({ n: c.seat, round: c.round }) : "";
+  return c.seat ? seatWords(c.seat) : "";
 }
 
-/** While a draw runs: "Drawing seat 3", or "Waiting list · Drawing No. 6". */
-function nextWords(board: Board, started: boolean): string {
-  const p = started ? { n: 1, round: board.round + 1 } : nextPlace(board);
-  return inWaitingList(p.round) ? `Waiting list · Drawing No. ${waitingNo(p.round, p.n)}` : `Drawing seat ${p.n}`;
+/** While a draw runs: "Drawing seat 3". */
+function nextWords(board: Board): string {
+  const n = nextSeat(board);
+  return n ? `Drawing seat ${n}` : "Drawing";
 }
 
-/** Between draws: "Seat 3 next", "Draw complete", "Waiting list · No. 6 next", "Waiting list complete". */
-function restWords(board: Board, started: boolean): string {
-  const p = started ? { n: 1, round: board.round + 1 } : roundFull(board) ? null : nextPlace(board);
-  if (!p) return inWaitingList(board.round) ? "Waiting list complete" : "Draw complete";
-  return inWaitingList(p.round) ? `Waiting list · No. ${waitingNo(p.round, p.n)} next` : `Seat ${p.n} next`;
+/**
+ * Between draws: "Seat 3 next", and once all five are drawn "Draw complete", the end of it (the owner, 2026-11-30:
+ * "there is no waiting list only 5 winners thats it").
+ */
+function restWords(board: Board): string {
+  const n = nextSeat(board);
+  return n ? `Seat ${n} next` : "Draw complete";
 }
 
 /**
@@ -202,11 +196,6 @@ export function DrawWall({ mode, closes, onFail }: { mode: DrawMode | null; clos
   const [phase, setPhase] = useState<Phase>("rest");
   const [card, setCard] = useState<DrawCardPublic | null>(null);
   const [label, setLabel] = useState("");
-  const [started, setStarted] = useState<number | null>(null);
-  const startedNow = useRef<number | null>(null);
-  useEffect(() => {
-    startedNow.current = started;
-  }, [started]);
   const [say, setSay] = useState<{ text: string; trouble: boolean } | null>(null);
   const [offline, setOffline] = useState(false);
   const [passEnded, setPassEnded] = useState(false);
@@ -376,18 +365,16 @@ export function DrawWall({ mode, closes, onFail }: { mode: DrawMode | null; clos
     }
   }, [mode]);
 
-  const isStarted = useCallback((board: Board | null) => !!board && startedNow.current === board.round + 1 && roundFull(board), []);
-
   /** Between draws: the words for the next press, the light out, and the wall back on its gold backs. */
   const rest = useCallback(
     (board: Board) => {
       setCard(null);
       setPhase("rest");
-      setLabel(restWords(board, isStarted(board)));
+      setLabel(restWords(board));
       syncWall(board);
       if (placedRef.current) stageRef.current?.restAfter();
     },
-    [isStarted, syncWall],
+    [syncWall],
   );
 
   /** The person drawn shown: the light lands on them, their gift opens, their pass goes down into their seat. */
@@ -423,8 +410,6 @@ export function DrawWall({ mode, closes, onFail }: { mode: DrawMode | null; clos
       }
       if (!live.current) return;
       dropFromPool(c.tripId);
-      setStarted(null);
-      startedNow.current = null;
       rest(board);
     },
     [dropFromPool, rest],
@@ -454,7 +439,7 @@ export function DrawWall({ mode, closes, onFail }: { mode: DrawMode | null; clos
         busy.current = true;
         setDrawing(true);
         const before = shownNow.current;
-        const running = startRunning(before ? nextWords(before, isStarted(before)) : "Drawing");
+        const running = startRunning(before ? nextWords(before) : "Drawing");
         await reveal(newest, next, running);
         busy.current = false;
         setDrawing(false);
@@ -463,13 +448,13 @@ export function DrawWall({ mode, closes, onFail }: { mode: DrawMode | null; clos
       seen.current = Math.max(seen.current, newest?.number ?? 0);
       setShown(next);
       if (showing.current.phase === "rest") {
-        setLabel(restWords(next, isStarted(next)));
+        setLabel(restWords(next));
         // A release or a restore: the wall's winners change.
         syncWall(next);
       }
       if (next.poolSize !== (poolRef.current?.length ?? -1) && Date.now() - poolAt.current > POOL_EVERY_MS) void fetchPool();
     },
-    [fetchPool, isStarted, reveal, startRunning, syncWall],
+    [fetchPool, reveal, startRunning, syncWall],
   );
 
   // In: the pass, then the board (asked again until it answers) and everyone in the draw, asked for together.
@@ -662,30 +647,20 @@ export function DrawWall({ mode, closes, onFail }: { mode: DrawMode | null; clos
     [mode, openPass],
   );
 
-  const startRound = useCallback((board: Board) => {
-    setStarted(board.round + 1);
-    startedNow.current = board.round + 1;
-    setSay(null);
-    setCard(null);
-    setPhase("rest");
-    setLabel(restWords(board, true));
-  }, []);
-
   const press = useCallback(async () => {
     const board = latest.current ?? shownNow.current;
     if (busy.current || access !== "ok" || !wallUp.current || !board || !board.ready || (mode === "live" && board.applicationsOpen)) return;
+    // Five winners and no more (the owner, 2026-11-30: "only 5 winners thats it"): once all five are drawn a press
+    // (the clicker, a key) draws nobody; the screen already says "Draw complete".
+    if (drawComplete(board)) return;
     if (board.poolSize === 0) {
       setSay({ text: "Everyone in the draw has been drawn.", trouble: false });
-      return;
-    }
-    if (roundFull(board) && !isStarted(board)) {
-      startRound(board);
       return;
     }
     busy.current = true;
     setDrawing(true);
     const before = showing.current;
-    const running = startRunning(nextWords(board, isStarted(board)));
+    const running = startRunning(nextWords(board));
     const id = pending.current ?? pressId();
     pending.current = id;
     const answer = await sendDraw(id);
@@ -720,7 +695,7 @@ export function DrawWall({ mode, closes, onFail }: { mode: DrawMode | null; clos
     }
     busy.current = false;
     setDrawing(false);
-  }, [access, isStarted, mode, rest, reveal, sendDraw, startRound, startRunning]);
+  }, [access, mode, rest, reveal, sendDraw, startRunning]);
 
   // The keys that draw; F for full screen.
   useEffect(() => {
@@ -808,11 +783,9 @@ export function DrawWall({ mode, closes, onFail }: { mode: DrawMode | null; clos
   }, []);
 
   const board = shown;
-  const startedHere = !!board && started === board.round + 1 && roundFull(board);
-  const openSeats = Array.from({ length: DRAW_SEATS }, (): string | null => null);
-  const seats = startedHere ? openSeats : board?.seats ?? openSeats;
-  const round = (board?.round ?? 1) + (startedHere ? 1 : 0);
-  const nextRound = !!board && roundFull(board) && !startedHere;
+  const seats = board?.seats ?? Array.from({ length: DRAW_SEATS }, (): string | null => null);
+  /** All five drawn: the Draw button goes, and the trip's words run the whole width in its place. */
+  const complete = !!board && drawComplete(board);
   const byId = new Map((board?.cards ?? []).map((c) => [c.id, c]));
   const notReady = !!board && !board.ready;
   const empty = !!board && board.ready && board.poolSize === 0;
@@ -913,30 +886,34 @@ export function DrawWall({ mode, closes, onFail }: { mode: DrawMode | null; clos
         </p>
 
         <footer className="lw-foot">
-          <div className="lw-act">
+          {/* Once all five are drawn there is nothing more to press (the owner, 2026-11-30: "remove the waiting list
+              feature and option only 5 winners"): the button goes and one band of the trip's words runs across. */}
+          <div className="lw-act" data-complete={complete || undefined}>
             <Ticker side="left" />
-            <button
-              type="button"
-              className="lw-draw"
-              data-next={(nextRound && !drawing) || undefined}
-              onClick={() => void press()}
-              disabled={drawing || access !== "ok" || !ready || notReady || empty || early}
-            >
-              {drawing ? "Drawing…" : nextRound ? nextRoundWords(round) : "Draw"}
-            </button>
-            <Ticker side="right" />
+            {!complete && (
+              <>
+                <button
+                  type="button"
+                  className="lw-draw"
+                  onClick={() => void press()}
+                  disabled={drawing || access !== "ok" || !ready || notReady || empty || early}
+                >
+                  {drawing ? "Drawing…" : "Draw"}
+                </button>
+                <Ticker side="right" />
+              </>
+            )}
           </div>
-          {/* The draw's five, then the waiting list's (the owner, 2026-11-25): each seat its name, city and country,
-              and since 2026-11-30 the Trip ID under them ("show the trip id in bottom"). */}
-          <p className="lw-round">{roundName(round)}</p>
-          <ol className="lw-seats" aria-label={inWaitingList(round) ? `Waiting list, numbers ${waitingNo(round, 1)} to ${waitingNo(round, DRAW_SEATS)}` : "The draw: the five seats"}>
+          {/* The draw's five seats: each its name, city and country, and since 2026-11-30 the Trip ID under them
+              ("show the trip id in bottom"). */}
+          <p className="lw-seats-title">The draw</p>
+          <ol className="lw-seats" aria-label="The draw: the five seats">
             {seats.map((id, i) => {
               const c = id ? byId.get(id) : null;
-              const mark = seatMark(round, i + 1);
               return (
                 <li key={i} ref={seatRefs[i]} className="lw-seat" data-filled={c ? "" : undefined} data-landed={c && c.id === landed ? "" : undefined}>
                   <p className="lw-seat-n">
-                    <span>{mark.word}</span> <b>{mark.n}</b>
+                    <span>Seat</span> <b>{i + 1}</b>
                   </p>
                   {c ? (
                     <>

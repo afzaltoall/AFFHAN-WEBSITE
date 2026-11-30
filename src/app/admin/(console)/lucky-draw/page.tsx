@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 
 /**
  * Free China Trip → Lucky draw (the owner, 2026-11-10): the five seats and who holds them, with every detail the team
- * needs to call them, the reserves, who was released and why; Draw, "can't take part" and Restore; the TV screen opened
+ * needs to call them, who was released and why; Draw, "can't take part" and Restore; the TV screen opened
  * from here, live or for a rehearsal. Both boards read here; the page then keeps itself up to date
  * (components/admin/LuckyDrawBoard.tsx).
  */

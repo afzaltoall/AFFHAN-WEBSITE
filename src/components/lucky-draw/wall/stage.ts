@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { inWaitingList, seatName, type DrawCardPublic, type DrawPoolEntry } from "@/lib/lucky-draw-shared";
+import { type DrawCardPublic, type DrawPoolEntry } from "@/lib/lucky-draw-shared";
 import { placeOfTrip } from "./drum";
 import {
   ENV_PX,
@@ -142,7 +142,7 @@ export interface StageOptions {
   lift: HTMLElement;
   /** The part of the page between its words and its seats: the rows of names are drawn only there, whole. */
   view?: HTMLElement;
-  /** Seats in a round (the pass's stub says "of 5"). */
+  /** The draw's seats (the pass's stub says "of 5"). */
   seats: number;
   /** The Trip ID the light lands on (and the first name, as the wall opens); null while the light is out. */
   onRest?: (tripId: string | null) => void;
@@ -852,8 +852,6 @@ export class WallStage {
   private readonly walkFlash = document.createElement("div");
   /** The grand opening in the scene (./grand.ts): the pack, the details cast in gold, the spotlights, the shock ring, the rays. */
   private readonly grandPack: GoldPack;
-  /** The pack's two prints: the draw's "Winner Pack", and the waiting list's. */
-  private readonly packInks: { winner: THREE.Texture; waiting: THREE.Texture };
   private readonly plates: GoldPlate[] = [];
   private readonly plateCanvases = [document.createElement("canvas"), document.createElement("canvas"), document.createElement("canvas")];
   private readonly plateTex: THREE.CanvasTexture[] = [];
@@ -1117,7 +1115,7 @@ export class WallStage {
       }
       return tex;
     };
-    this.envTex = paper(this.envCanvas, ENV_PX.w, ENV_PX.h, (ctx) => drawEnvelopePocket(ctx, { round: 1, seat: 1 }, opts.fonts));
+    this.envTex = paper(this.envCanvas, ENV_PX.w, ENV_PX.h, (ctx) => drawEnvelopePocket(ctx, { seat: 1 }, opts.fonts));
     const envFlap = paper(document.createElement("canvas"), ENV_PX.w, ENV_PX.flapH, (ctx) => drawEnvelopeFlap(ctx));
     const envLining = paper(document.createElement("canvas"), LINING_PX, LINING_PX, (ctx) => drawLining(ctx), true);
     envLining.repeat.set(2.4, 1.5);
@@ -1128,13 +1126,9 @@ export class WallStage {
     this.scene.add(this.envelope.root);
     for (const t of [this.envTex, envFlap, envLining, envSeal]) this.renderer.initTexture(t);
 
-    // The grand opening: the pack's two prints drawn once ("Winner Pack" for the draw, "Waiting List" for the rounds after
-    // it, 2026-11-25), the one for each person chosen in makeSteps; the details' letters drawn for each person.
+    // The grand opening: the pack's print drawn once (the "Winner Pack"); the details' letters drawn for each person.
     const packInk = paper(document.createElement("canvas"), PACK_PX.w, PACK_PX.h, (ctx) => drawPack(ctx, opts.fonts));
     packInk.colorSpace = THREE.NoColorSpace;
-    const packInkWaiting = paper(document.createElement("canvas"), PACK_PX.w, PACK_PX.h, (ctx) => drawPack(ctx, opts.fonts, "Waiting List"));
-    packInkWaiting.colorSpace = THREE.NoColorSpace;
-    this.packInks = { winner: packInk, waiting: packInkWaiting };
     this.grandPack = new GoldPack(packInk);
     this.owned.push(this.grandPack);
     this.scene.add(this.grandPack.root);
@@ -1157,7 +1151,7 @@ export class WallStage {
     this.confetti = new Confetti();
     this.owned.push(this.beams, this.burstRays, this.ring, this.warp, this.fireworks, this.confetti);
     this.scene.add(this.beams.root, this.burstRays.mesh, this.ring.mesh, this.warp.mesh, this.fireworks.points, this.confetti.points);
-    for (const t of [packInk, packInkWaiting, ...this.plateTex]) this.renderer.initTexture(t);
+    for (const t of [packInk, ...this.plateTex]) this.renderer.initTexture(t);
     this.flash = new THREE.Sprite(keep(new THREE.SpriteMaterial({ map: glow, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true, toneMapped: false })));
     this.flash.visible = false;
     this.flash.renderOrder = 12;
@@ -1258,7 +1252,7 @@ export class WallStage {
       // Made behind the gold backs the screen opens on, so the longest frame it takes moves nothing anyone can see.
       this.warmed = true;
       if (this.disposed || this.run || this.show || this.steps.length) return;
-      const practice: DrawCardPublic = { id: "", number: 0, tripId: "TRIP-26-00000", name: "Affhan International", city: "Chennai", country: "India", drawnAt: new Date().toISOString(), poolSize: 0, round: 1, seat: 1, out: false };
+      const practice: DrawCardPublic = { id: "", number: 0, tripId: "TRIP-26-00000", name: "Affhan International", city: "Chennai", country: "India", drawnAt: new Date().toISOString(), poolSize: 0, seat: 1, out: false };
       for (const step of this.makeSteps(practice).slice(0, 7)) step();
       // The board too: its letters' tiles and a board drawn once, unseen.
       if (this.style === "board") {
@@ -1590,18 +1584,16 @@ export class WallStage {
         if (hctx) drawFace(hctx, [card.tripId, card.name, card.city, card.country], this.opts.fonts, 2);
         this.heroTex.needsUpdate = true;
         const tctx = this.tagCanvas.getContext("2d");
-        if (tctx) drawTag(tctx, card.seat ? seatName(card.round, card.seat) : "", this.opts.fonts);
+        if (tctx) drawTag(tctx, card.seat ? `Seat ${card.seat}` : "", this.opts.fonts);
         this.tagTex.needsUpdate = true;
         this.renderer.initTexture(this.heroTex);
         this.renderer.initTexture(this.tagTex);
       },
       () => {
         // The grand opening's first detail, cast in gold: their Trip ID (the owner, 2026-11-30: "show trip id in the
-        // revealing instead of seat number ... same as before"; the seat it was from 2026-11-25); and the pack it comes
-        // out of, never a "Winner Pack" for the waiting list. The wall's tickets never carry one: their stub is the A.
+        // revealing instead of seat number ... same as before"; the seat it was from 2026-11-25). The wall's tickets
+        // never carry one: their stub is the A.
         if (this.style !== "walk") return;
-        const waiting = inWaitingList(card.round);
-        this.grandPack.ink(waiting ? this.packInks.waiting : this.packInks.winner);
         const ctx = this.plateCanvases[0].getContext("2d");
         if (ctx) drawPlate(ctx, "Trip ID", card.tripId, "", this.opts.fonts);
         this.plateTex[0].needsUpdate = true;
@@ -1617,16 +1609,15 @@ export class WallStage {
         this.renderer.initTexture(this.plateTex[1]);
       },
       () => {
-        // The last: their name, the climax (on two lines when it is long), "Winner" over it, or "Waiting list".
+        // The last: their name, the climax (on two lines when it is long), "Winner" over it.
         if (this.style !== "walk") return;
         const ctx = this.plateCanvases[2].getContext("2d");
-        if (ctx) drawPlate(ctx, inWaitingList(card.round) ? "Waiting list" : "Winner", card.name.toUpperCase(), "", this.opts.fonts);
+        if (ctx) drawPlate(ctx, "Winner", card.name.toUpperCase(), "", this.opts.fonts);
         this.plateTex[2].needsUpdate = true;
         this.renderer.initTexture(this.plateTex[2]);
       },
       () => {
-        // The envelope's front: "The Winner" and their seat ("Waiting List" and their number), as an award's envelope
-        // carries its category.
+        // The envelope's front: "The Winner" and their seat, as an award's envelope carries its category.
         if (this.style !== "envelope") return;
         const ectx = this.envCanvas.getContext("2d");
         if (ectx) drawEnvelopePocket(ectx, card, this.opts.fonts);

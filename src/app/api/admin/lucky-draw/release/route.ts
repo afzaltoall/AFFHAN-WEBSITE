@@ -6,8 +6,9 @@ export const dynamic = "force-dynamic";
 
 /**
  * Someone drawn can't take part (the owner, 2026-11-10: "if someone says they can't, we spin again"): released, their
- * seat opening for the next draw, which fills it first (Terms clause 4); or a release made by mistake, undone.
- * The admin's own session only, never the TV screen's pass. Body: { id, action: "release" | "restore", note? }.
+ * seat opening for the next draw to fill (Terms clause 4: the place may be drawn again); or a release made by mistake,
+ * undone, never into a sixth seat (409 while all five are held). The admin's own session only, never the TV screen's
+ * pass. Body: { id, action: "release" | "restore", note? }.
  */
 export async function POST(req: Request) {
   const admin = await consoleAdmin();
@@ -20,7 +21,18 @@ export async function POST(req: Request) {
   try {
     const mode = await drawModeOf(body.id);
     if (!mode) return NextResponse.json({ error: "That draw is not there any more." }, { status: 404 });
-    const changed = body.action === "release" ? await releaseDraw(body.id, admin.name, note) : await restoreDraw(body.id);
+    let changed: boolean;
+    if (body.action === "release") changed = await releaseDraw(body.id, admin.name, note);
+    else {
+      const restored = await restoreDraw(body.id);
+      if (restored === "full") {
+        return NextResponse.json(
+          { error: "All five seats are taken. Mark someone Can't take part first, then Restore.", reason: "full", board: await drawBoard(mode, true) },
+          { status: 409, headers: { "Cache-Control": "no-store" } },
+        );
+      }
+      changed = restored === "restored";
+    }
     if (changed) console.info(`[lucky-draw] ${mode} draw ${body.action === "release" ? "released" : "restored"} by ${admin.name}`);
     return NextResponse.json({ changed, board: await drawBoard(mode, true) }, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {

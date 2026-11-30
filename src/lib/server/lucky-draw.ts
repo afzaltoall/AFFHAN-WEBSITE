@@ -26,10 +26,14 @@ import {
  * per mobile number: someone who applied twice, through "Registered again", is in once, by their first application),
  * not already drawn in this mode; whatever they answered and however they applied. That is the rule since 2026-11-30,
  * the day before the draw (the owner: "all the 11196 users on the lucky draw ... dont make the 1 to 3 users as 1 to
- * 1500 ... make this is random draw so true only"; Terms clause 3 says so): 11,196 people that morning. Every seat of
- * every round is drawn from all of them. Before then: a valid passport was asked (2026-11-10 to 2026-11-30), "Yes, I
- * run a business" and no employee's link (2026-11-25 to 2026-11-27), seats 1 to 3 only from the first 1,540
- * applications (2026-11-23 to 2026-11-30), and for some hours a seat given before the draw (2026-11-27); all gone.
+ * 1500 ... make this is random draw so true only"; Terms clause 3 says so): 11,196 people that morning. Every seat is
+ * drawn from all of them. Before then: a valid passport was asked (2026-11-10 to 2026-11-30), "Yes, I run a business"
+ * and no employee's link (2026-11-25 to 2026-11-27), seats 1 to 3 only from the first 1,540 applications (2026-11-23 to
+ * 2026-11-30), and for some hours a seat given before the draw (2026-11-27); all gone.
+ *
+ * Five winners and no more (the owner, 2026-11-30: "there is no waiting list only 5 winners thats it"): a draw is made
+ * only while one of the five seats is open, and a release is undone only while one is (heldNow below). A seat opens
+ * when its holder can't take part, and the next draw fills it.
  *
  * How one is drawn: in one transaction holding the draw's own lock (two presses at once are drawn one after the
  * other, never the same person twice), everyone in the draw is read and put in Trip ID order, one is chosen with the
@@ -73,6 +77,15 @@ const poolTripIds = (mode: DrawMode) => Prisma.sql`SELECT array_agg(p."reference
 /** The draw's own lock: one draw at a time, and (2026-11-23) no release or restore while a draw is being made. */
 const DRAW_LOCK = Prisma.sql`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext('affhan-trip-lucky-draw'))`;
 
+/**
+ * How many of `mode`'s draws hold a seat now, as one value: drawn, never released, their application not taken out as
+ * spam or deleted. seatDraws seats every one of them while there are five or fewer (a seat opened by a release or by
+ * someone taken out goes to the next draw), so the draw is complete when this is five.
+ */
+const heldNow = (mode: DrawMode) => Prisma.sql`(
+  SELECT count(*)::int FROM "TripDraw" d JOIN "TripApplication" a ON a."id" = d."applicationId"
+  WHERE d."mode" = ${mode} AND d."releasedAt" IS NULL AND a."status" NOT IN ('spam', 'deleted'))`;
+
 /** The pool's arrays (null for none: array_agg over nobody). */
 interface PoolArrays {
   tripIds: string[] | null;
@@ -112,9 +125,9 @@ const removed = (status: string) => status === "spam" || status === "deleted";
 export async function drawBoard(mode: DrawMode, full: true): Promise<DrawBoard<DrawCardFull>>;
 export async function drawBoard(mode: DrawMode, full: false): Promise<DrawBoard<DrawCardPublic>>;
 /**
- * The board in `mode`: every draw in order, the seats and rounds worked out from them (seatDraws), who can still be
- * drawn, and the one the screen shows large. `full` for the console (a mobile number to call, who drew, the
- * fingerprint, who released and why); otherwise only what the TV screen may show.
+ * The board in `mode`: every draw in order, the seats worked out from them (seatDraws), who can still be drawn, and the
+ * one the screen shows large. `full` for the console (a mobile number to call, who drew, the fingerprint, who released
+ * and why); otherwise only what the TV screen may show.
  */
 export async function drawBoard(mode: DrawMode, full: boolean): Promise<DrawBoard<DrawCardFull> | DrawBoard<DrawCardPublic>> {
   const applicationsOpen = applicationWindow() !== "closed";
@@ -136,7 +149,7 @@ export async function drawBoard(mode: DrawMode, full: boolean): Promise<DrawBoar
     // Nobody can have been drawn without the table: everyone in the draw, counted as the pool counts them.
     const [{ n }] = await prisma.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM (${pool(mode, false)}) p`;
     const open = Array.from({ length: DRAW_SEATS }, () => null);
-    return { mode, poolSize: n, cards: [], seats: open, round: 1, rounds: [open], latest: null, applicationsOpen, ready: false };
+    return { mode, poolSize: n, cards: [], seats: open, unseated: [], latest: null, applicationsOpen, ready: false };
   }
   const seating = seatDraws(rows.map((r) => ({ id: r.id, number: r.number, drawnAt: iso(r.drawnAt)!, releasedAt: iso(r.releasedAt), removed: removed(r.status) })));
   const out = new Set(seating.out);
@@ -149,7 +162,6 @@ export async function drawBoard(mode: DrawMode, full: boolean): Promise<DrawBoar
     country: r.country,
     drawnAt: iso(r.drawnAt)!,
     poolSize: r.poolSize,
-    round: seating.roundOf[r.id] ?? 1,
     seat: seating.seatOf[r.id] ?? null,
     out: out.has(r.id),
     applicationId: r.applicationId,
@@ -165,9 +177,8 @@ export async function drawBoard(mode: DrawMode, full: boolean): Promise<DrawBoar
   const board = {
     mode,
     poolSize,
-    seats: seating.rounds[seating.rounds.length - 1],
-    round: seating.rounds.length,
-    rounds: seating.rounds,
+    seats: seating.seats,
+    unseated: seating.unseated,
     latest: last && last.seat !== null ? last.id : null,
     applicationsOpen,
     ready: true,
@@ -176,7 +187,7 @@ export async function drawBoard(mode: DrawMode, full: boolean): Promise<DrawBoar
   return {
     ...board,
     cards: cards.map(
-      ({ id, number, tripId, name, city, country, drawnAt, poolSize: size, round, seat, out: gone }): DrawCardPublic => ({
+      ({ id, number, tripId, name, city, country, drawnAt, poolSize: size, seat, out: gone }): DrawCardPublic => ({
         id,
         number,
         tripId,
@@ -185,7 +196,6 @@ export async function drawBoard(mode: DrawMode, full: boolean): Promise<DrawBoar
         country,
         drawnAt,
         poolSize: size,
-        round,
         seat,
         out: gone,
       }),
@@ -273,11 +283,12 @@ export async function drawPeople(mode: DrawMode): Promise<{ ready: boolean; peop
   return { ready, people };
 }
 
-export type DrawResult = { ok: true; id: string; again: boolean } | { ok: false; reason: "empty" | "not_ready" };
+export type DrawResult = { ok: true; id: string; again: boolean } | { ok: false; reason: "empty" | "complete" | "not_ready" };
 
 /**
  * One draw in `mode`, for the press `requestId` (the screen's own id for it): the same press sent again (its answer
- * lost on the way back) gets the draw it already made, never a second person. `by`: who pressed Draw.
+ * lost on the way back) gets the draw it already made, never a second person. `by`: who pressed Draw. Nobody is drawn
+ * once the five seats are held ("complete").
  */
 export async function drawOne(mode: DrawMode, requestId: string, by: string): Promise<DrawResult> {
   try {
@@ -285,10 +296,13 @@ export async function drawOne(mode: DrawMode, requestId: string, by: string): Pr
       async (tx): Promise<DrawResult> => {
         // One draw at a time, wherever Draw is pressed: held until this transaction ends.
         await tx.$queryRaw(DRAW_LOCK);
-        // After the lock (it sees every draw made before it): this press's draw if it was made already.
-        const [{ done }] = await tx.$queryRaw<{ done: string | null }[]>`
-          SELECT (SELECT "id" FROM "TripDraw" WHERE "requestId" = ${requestId} LIMIT 1) AS "done"`;
+        // After the lock (it sees every draw made before it): this press's draw if it was made already, and how many
+        // hold a seat, in one read.
+        const [{ done, held }] = await tx.$queryRaw<{ done: string | null; held: number }[]>`
+          SELECT (SELECT "id" FROM "TripDraw" WHERE "requestId" = ${requestId} LIMIT 1) AS "done", ${heldNow(mode)} AS "held"`;
         if (done) return { ok: true, id: done, again: true };
+        // Five winners and no more (the owner, 2026-11-30: "only 5 winners thats it").
+        if (held >= DRAW_SEATS) return { ok: false, reason: "complete" };
         // Everyone still in the draw (unique: one a person), in the list's own order: every seat is drawn from all of them.
         const [{ tripIds }] = await tx.$queryRaw<{ tripIds: string[] | null }[]>`SELECT (${poolTripIds(mode)}) AS "tripIds"`;
         const everyone = (tripIds ?? []).sort(compareTripIds);
@@ -332,18 +346,32 @@ export async function releaseDraw(id: string, by: string, note: string | null): 
   return n > 0;
 }
 
-/** A release undone (made by mistake): as if it had never happened (seatDraws plays the draws again without it). Under the draw's lock. */
-export async function restoreDraw(id: string): Promise<boolean> {
-  const n = await prisma.$transaction(
+/**
+ * A release undone (made by mistake): as if it had never happened (seatDraws plays the draws again without it). Under
+ * the draw's lock. Never a sixth winner: refused ("full") while all five seats are held, as they are once the seat it
+ * opened has been drawn again; marking someone Can't take part first opens one.
+ */
+export async function restoreDraw(id: string): Promise<"restored" | "unchanged" | "full"> {
+  return prisma.$transaction(
     async (tx) => {
       await tx.$queryRaw(DRAW_LOCK);
-      return tx.$executeRaw`
+      const [row] = await tx.$queryRaw<{ mode: DrawMode; released: boolean; removed: boolean }[]>`
+        SELECT d."mode", d."releasedAt" IS NOT NULL AS "released", a."status" IN ('spam', 'deleted') AS "removed"
+        FROM "TripDraw" d JOIN "TripApplication" a ON a."id" = d."applicationId"
+        WHERE d."id" = ${id}`;
+      if (!row?.released) return "unchanged";
+      // Someone whose application is out as spam or deleted holds no seat, restored or not.
+      if (!row.removed) {
+        const [{ held }] = await tx.$queryRaw<{ held: number }[]>`SELECT ${heldNow(row.mode)} AS "held"`;
+        if (held >= DRAW_SEATS) return "full";
+      }
+      const n = await tx.$executeRaw`
         UPDATE "TripDraw" SET "releasedAt" = NULL, "releasedBy" = NULL, "releaseNote" = NULL
         WHERE "id" = ${id} AND "releasedAt" IS NOT NULL`;
+      return n > 0 ? "restored" : "unchanged";
     },
     { maxWait: 10_000, timeout: 20_000 },
   );
-  return n > 0;
 }
 
 /**

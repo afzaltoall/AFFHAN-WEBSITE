@@ -4,38 +4,19 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Download, Loader2, MonitorPlay, RefreshCw, RotateCcw, Search, Ticket, Trash2, UserX, X } from "lucide-react";
 import { timeAgo } from "@/lib/relative-time";
-import {
-  DRAW_POOL_RULE,
-  DRAW_SEATS,
-  inWaitingList,
-  nextPlace,
-  nextRoundWords,
-  placeWords,
-  roundFull,
-  roundName,
-  seatName,
-  waitingNo,
-  type DrawBoard,
-  type DrawCardFull,
-  type DrawMode,
-  type DrawPerson,
-} from "@/lib/lucky-draw-shared";
+import { DRAW_POOL_RULE, DRAW_SEATS, nextSeat, seatWords, type DrawBoard, type DrawCardFull, type DrawMode, type DrawPerson } from "@/lib/lucky-draw-shared";
 import { Detail as ApplicationPanel, DetailWaiting as ApplicationWaiting, type Application } from "@/components/admin/TripApplicationsBoard";
 
 /**
  * Free China Trip → Lucky draw (the owner, 2026-11-10: "a lucky draw page ... our CEO will click draw the lucky person
- * ... 5 winners ... make it infinity"). The console's side of it; the television's is components/lucky-draw/DrawShow (the wall).
+ * ... 5 winners"). The console's side of it; the television's is components/lucky-draw/DrawShow (the wall).
  *
  * Live and Rehearsal, each its own board: the five seats and who holds them (a mobile number to call, where they are
- * from, when they were drawn and by whom, from how many), round by round: when all five are taken, the next round's
- * five open (the owner, 2026-11-10: "once five seats complete, give a next option; click it and draw 2 opens"), the
- * rounds before listed under it. Round 1 is the draw, the five winners; every round after it the waiting list, numbered
- * on (the owner, 2026-11-25: "first panrom la adhu draw va erukatum ... remaining la next set waiting list"), opened by
- * "Start waiting list", then "Continue waiting list", as on the TV. Draw here as on the TV (a live draw asks first);
- * "Can't take part" releases someone and their seat opens, the next draw filling it first while it is in the current
- * round; a seat in the draw left open once the waiting list has begun names the next on the waiting list, whom the
- * Terms offer it to (clause 4). Restore undoes a release made by mistake. The console keeps Trip IDs; the TV never
- * shows one.
+ * from, when they were drawn and by whom, from how many). Five winners and no more (the owner, 2026-11-30: "there is no
+ * waiting list only 5 winners thats it"): once all five are drawn the draw is complete and nothing more is offered.
+ * Draw here as on the TV (a live draw asks first); "Can't take part" releases someone and their seat opens for the next
+ * draw to fill (Terms clause 4: the place may be drawn again). Restore undoes a release made by mistake, while a seat is
+ * open for it. The console keeps Trip IDs; the TV shows only the Trip ID of the person drawn.
  * "Open the TV screen" opens the screen in a new tab, in the mode chosen. The board reads itself again every few
  * seconds, so a draw made on the TV shows here as it happens.
  */
@@ -88,23 +69,13 @@ export function LuckyDrawBoard({ live, rehearsal, closes }: { live: Board; rehea
   const pending = useRef<{ mode: DrawMode; id: string } | null>(null);
   const board = boards[mode];
   const byId = new Map(board.cards.map((c) => [c.id, c]));
-  /** The next round opened here ("Start waiting list"), before its first draw: its five seats shown open. */
-  const [started, setStarted] = useState<Record<DrawMode, number | null>>({ live: null, rehearsal: null });
-  const full = roundFull(board);
-  const startedHere = full && started[mode] === board.round + 1;
-  const round = board.round + (startedHere ? 1 : 0);
-  const seatIds = startedHere ? Array.from({ length: DRAW_SEATS }, (): string | null => null) : board.seats;
-  const seats = seatIds.map((id) => (id ? byId.get(id) ?? null : null));
-  /** The rounds before the one shown, the latest first. */
-  const past = board.rounds.slice(0, startedHere ? board.rounds.length : board.rounds.length - 1).map((ids, i) => ({ n: i + 1, ids })).reverse();
+  const seats = board.seats.map((id) => (id ? byId.get(id) ?? null : null));
+  /** Drawn but holding no seat: only after an application was put back from spam or deleted (seatDraws). */
+  const unseated = (board.unseated ?? []).map((id) => byId.get(id)).filter((c): c is DrawCardFull => !!c);
   const released = board.cards.filter((c) => c.out).reverse();
-  const upNext = startedHere ? { n: 1, round } : nextPlace(board);
-  const nextWords = inWaitingList(upNext.round) ? `waiting list No. ${waitingNo(upNext.round, upNext.n)}` : `seat ${upNext.n}`;
-  /** The draw's five held now, and the waiting list's places held. */
-  const winners = (board.rounds[0] ?? []).filter(Boolean).length;
-  const waitingHeld = board.rounds.slice(1).reduce((n, r) => n + r.filter(Boolean).length, 0);
-  /** The first on the waiting list still holding their place: whom a seat in the draw left open is offered to (Terms clause 4). */
-  const nextOnList = firstOnList(board, byId);
+  /** The seat the next draw takes, or null: all five drawn, the draw complete. */
+  const upNext = nextSeat(board);
+  const winners = seats.filter(Boolean).length;
 
   /**
    * Someone drawn, opened on the right (2026-11-22, the owner: "click the selected candidate ... explore ... a right-side
@@ -272,7 +243,7 @@ export function LuckyDrawBoard({ live, rehearsal, closes }: { live: Board; rehea
       setBoards((b) => ({ ...b, [mode]: j.board! }));
       setReadAt(Date.now());
       const got = j.board.cards.find((c) => c.id === j.drawId);
-      if (got) setNotice(`${got.seat ? placeWords({ n: got.seat, round: got.round }) : "Drawn"}: ${got.name}, ${got.tripId}.`);
+      if (got) setNotice(`${got.seat ? seatWords(got.seat) : "Drawn"}: ${got.name}, ${got.tripId}.`);
     } catch {
       setError("The draw didn't reach the server. Press Draw again: the same press is sent, so nobody is drawn twice.");
     } finally {
@@ -354,7 +325,7 @@ export function LuckyDrawBoard({ live, rehearsal, closes }: { live: Board; rehea
           <div className="min-w-[min(100%,15rem)] flex-1">
             <h1 className="text-2xl font-semibold tracking-tight">Lucky draw</h1>
             <p className="text-[13px] text-[#86868b]">
-              Free China Trip · the draw&rsquo;s {DRAW_SEATS} seats, then a waiting list, drawn at random · {DRAW_POOL_RULE.toLowerCase()}
+              Free China Trip · {DRAW_SEATS} winners, drawn at random · {DRAW_POOL_RULE.toLowerCase()}
             </p>
           </div>
           <span className="ml-auto hidden text-[12px] text-[#86868b] sm:inline" aria-live="polite">
@@ -423,11 +394,10 @@ export function LuckyDrawBoard({ live, rehearsal, closes }: { live: Board; rehea
         )}
 
         {/* One strip with hairlines, as the dashboard's figures (the owner, 2026-11-03), never four tiles. */}
-        <dl className="mb-5 grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-black/[0.06] shadow-sm ring-1 ring-black/[0.06] sm:grid-cols-4">
+        <dl className="mb-5 grid grid-cols-1 gap-px overflow-hidden rounded-2xl bg-black/[0.06] shadow-sm ring-1 ring-black/[0.06] sm:grid-cols-3">
           {[
             ["In the draw", count.format(board.poolSize)],
             ["The draw", `${winners} of ${DRAW_SEATS}`],
-            ["Waiting list", String(waitingHeld)],
             ["Can't take part", String(released.length)],
           ].map(([label, n]) => (
             <div key={label} className="min-w-0 bg-white px-4 py-3">
@@ -446,11 +416,9 @@ export function LuckyDrawBoard({ live, rehearsal, closes }: { live: Board; rehea
 
         <section className={`mb-5 overflow-hidden ${card}`}>
           <div className="flex flex-wrap items-center gap-3 border-b border-black/[0.06] px-5 py-2.5">
-            <h2 className="text-[15px] font-semibold">{roundTitle(round)}</h2>
-            {full && !startedHere ? (
-              <button type="button" onClick={() => setStarted((st) => ({ ...st, [mode]: board.round + 1 }))} className={`${darkButton} ml-auto h-8 text-[12.5px]`}>
-                <Ticket size={14} /> {nextRoundWords(board.round)}
-              </button>
+            <h2 className="text-[15px] font-semibold">The draw</h2>
+            {upNext === null ? (
+              <span className="ml-auto text-[12.5px] font-medium text-[#6e6e73]">Draw complete: all {DRAW_SEATS} winners drawn</span>
             ) : (
               <button
                 type="button"
@@ -458,14 +426,14 @@ export function LuckyDrawBoard({ live, rehearsal, closes }: { live: Board; rehea
                 disabled={busy || !board.ready || board.poolSize === 0 || (mode === "live" && board.applicationsOpen)}
                 className={`${darkButton} ml-auto h-8 text-[12.5px]`}
               >
-                {busy ? <Loader2 size={14} className="animate-spin" /> : <Ticket size={14} />} Draw {nextWords}
+                {busy ? <Loader2 size={14} className="animate-spin" /> : <Ticket size={14} />} Draw seat {upNext}
               </button>
             )}
           </div>
           <ol className="divide-y divide-black/[0.06]">
             {seats.map((c, i) => (
               <li key={i} className="flex flex-wrap items-start gap-x-4 gap-y-2 px-5 py-3.5">
-                <span className="w-16 shrink-0 pt-0.5 text-[12px] font-semibold uppercase tracking-[0.12em] text-[#86868b]">{seatName(round, i + 1)}</span>
+                <span className="w-16 shrink-0 pt-0.5 text-[12px] font-semibold uppercase tracking-[0.12em] text-[#86868b]">Seat {i + 1}</span>
                 {c ? <Person c={c} onOpen={openPerson} /> : <p className="flex-1 pt-0.5 text-[13.5px] text-[#86868b]">Open: the next draw takes it.</p>}
                 {c && (
                   <button type="button" onClick={() => setAsk({ kind: "release", card: c })} disabled={busy} className={`${pillButton} bg-white hover:bg-black/[0.02]`}>
@@ -477,43 +445,28 @@ export function LuckyDrawBoard({ live, rehearsal, closes }: { live: Board; rehea
           </ol>
         </section>
 
-        {past.map((r) => (
-          <section key={r.n} className={`mb-5 overflow-hidden ${card}`}>
-            <h2 className="border-b border-black/[0.06] px-5 py-2.5 text-[15px] font-semibold">{roundTitle(r.n)}</h2>
-            <ol className="divide-y divide-black/[0.06]">
-              {r.ids.map((id, i) => {
-                const c = id ? byId.get(id) ?? null : null;
-                return (
-                  <li key={i} className="flex flex-wrap items-start gap-x-4 gap-y-2 px-5 py-3">
-                    <span className="w-16 shrink-0 pt-0.5 text-[12px] font-semibold uppercase tracking-[0.12em] text-[#86868b]">{seatName(r.n, i + 1)}</span>
-                    {c ? (
-                      <Person c={c} onOpen={openPerson} />
-                    ) : (
-                      <p className="flex-1 pt-0.5 text-[13.5px] text-[#86868b]">
-                        Open: its holder can&rsquo;t take part.
-                        {!inWaitingList(r.n) && nextOnList && (
-                          <>
-                            {" "}
-                            Next on the waiting list: No. {nextOnList.no},{" "}
-                            <button type="button" onClick={() => openPerson(nextOnList.c)} className="cursor-pointer font-medium text-[#0058b0] hover:underline">
-                              {nextOnList.c.name}
-                            </button>
-                            .
-                          </>
-                        )}
-                      </p>
-                    )}
-                    {c && (
-                      <button type="button" onClick={() => setAsk({ kind: "release", card: c })} disabled={busy} className={`${pillButton} bg-white hover:bg-black/[0.02]`}>
-                        <UserX size={14} /> Can&rsquo;t take part
-                      </button>
-                    )}
-                  </li>
-                );
-              })}
-            </ol>
+        {/* Only after an application was put back from spam or deleted once its seat had been drawn again: six drawn
+            for five seats, until one of them is marked Can't take part. */}
+        {unseated.length > 0 && (
+          <section className={`mb-5 overflow-hidden ${card}`}>
+            <h2 className="border-b border-black/[0.06] px-5 py-2.5 text-[15px] font-semibold">Drawn, no seat open</h2>
+            <p className="border-b border-black/[0.06] bg-amber-500/10 px-5 py-2.5 text-[13px] text-amber-900">
+              More drawn than the {DRAW_SEATS} seats: an application was put back from spam or deleted after its seat was drawn again. Mark one person
+              Can&rsquo;t take part to settle it; if they hold a seat, the first person here takes it.
+            </p>
+            <ul className="divide-y divide-black/[0.06]">
+              {unseated.map((c) => (
+                <li key={c.id} className="flex flex-wrap items-start gap-x-4 gap-y-2 px-5 py-3.5">
+                  <span className="w-16 shrink-0 pt-0.5 text-[12px] font-semibold uppercase tracking-[0.12em] text-[#86868b]">Draw {c.number}</span>
+                  <Person c={c} onOpen={openPerson} />
+                  <button type="button" onClick={() => setAsk({ kind: "release", card: c })} disabled={busy} className={`${pillButton} bg-white hover:bg-black/[0.02]`}>
+                    <UserX size={14} /> Can&rsquo;t take part
+                  </button>
+                </li>
+              ))}
+            </ul>
           </section>
-        ))}
+        )}
 
         {released.length > 0 && (
           <section className={`mb-5 overflow-hidden ${card}`}>
@@ -521,10 +474,7 @@ export function LuckyDrawBoard({ live, rehearsal, closes }: { live: Board; rehea
             <ul className="divide-y divide-black/[0.06]">
               {released.map((c) => (
                 <li key={c.id} className="flex flex-wrap items-start gap-x-4 gap-y-2 px-5 py-3.5">
-                  <span className="w-16 shrink-0 pt-0.5 text-[12px] font-semibold uppercase tracking-[0.12em] text-[#86868b]">
-                    Draw {c.number}
-                    <span className="mt-0.5 block text-[11px] font-medium normal-case tracking-normal">{roundName(c.round)}</span>
-                  </span>
+                  <span className="w-16 shrink-0 pt-0.5 text-[12px] font-semibold uppercase tracking-[0.12em] text-[#86868b]">Draw {c.number}</span>
                   <div className="min-w-0 flex-1">
                     <Person c={c} onOpen={openPerson} />
                     <p className="mt-1 text-[12.5px] text-[#86868b]">
@@ -629,7 +579,7 @@ export function LuckyDrawBoard({ live, rehearsal, closes }: { live: Board; rehea
 
       {ask?.kind === "draw" && (
         <Window
-          title={`Draw ${nextWords} now?`}
+          title={upNext ? `Draw seat ${upNext} now?` : "Draw now?"}
           lines={["This is the live draw: whoever is drawn is recorded as a result."]}
           busy={busy}
           confirm="Draw"
@@ -638,7 +588,7 @@ export function LuckyDrawBoard({ live, rehearsal, closes }: { live: Board; rehea
         />
       )}
       {ask?.kind === "release" && (
-        <ReleaseWindow c={ask.card} board={board} nextOnList={nextOnList} busy={busy} onCancel={() => setAsk(null)} onConfirm={(note) => void change(ask.card, "release", note)} />
+        <ReleaseWindow c={ask.card} board={board} waiting={unseated[0] ?? null} busy={busy} onCancel={() => setAsk(null)} onConfirm={(note) => void change(ask.card, "release", note)} />
       )}
       {ask?.kind === "clear" && (
         <Window
@@ -670,26 +620,10 @@ export function LuckyDrawBoard({ live, rehearsal, closes }: { live: Board; rehea
   );
 }
 
-/** A round's heading: "The draw", or "Waiting list · No. 6 to 10". */
-function roundTitle(round: number): string {
-  return inWaitingList(round) ? `Waiting list · No. ${waitingNo(round, 1)} to ${waitingNo(round, DRAW_SEATS)}` : "The draw";
-}
-
-/** The first on the waiting list still holding their place, in number order, or null when there is none yet. */
-function firstOnList(board: Board, byId: Map<string, DrawCardFull>): { no: number; c: DrawCardFull } | null {
-  for (let r = 1; r < board.rounds.length; r++)
-    for (let i = 0; i < board.rounds[r].length; i++) {
-      const id = board.rounds[r][i];
-      const c = id ? byId.get(id) : undefined;
-      if (c) return { no: waitingNo(r + 1, i + 1), c };
-    }
-  return null;
-}
-
 /** The draw's own lines at the top of their panel: where they sit, when and by whom they were drawn, any release. */
 function drawRows(c: DrawCardFull, mode: DrawMode): Array<[string, React.ReactNode]> {
   const rows: Array<[string, React.ReactNode]> = [
-    ["Lucky draw", `${c.seat ? (inWaitingList(c.round) ? placeWords({ n: c.seat, round: c.round }) : `The draw · Seat ${c.seat}`) : roundName(c.round)}${mode === "rehearsal" ? " · rehearsal, doesn't count" : ""}`],
+    ["Lucky draw", `${c.seat ? `The draw · Seat ${c.seat}` : c.out ? "The draw" : "The draw · no seat open"}${mode === "rehearsal" ? " · rehearsal, doesn't count" : ""}`],
     ["Drawn", `${fmtWhen(c.drawnAt)} by ${c.drawnBy} · draw ${c.number}`],
   ];
   if (c.out) {
@@ -802,38 +736,33 @@ function Window({
 }
 
 /**
- * Before someone is released: who, where their seat goes, and why (optional, kept with the release). A seat in the
- * current round is drawn again first; one in the draw, once the waiting list has begun, is left open for the next on
- * the waiting list (Terms clause 4), named here.
+ * Before someone is released: who, where their seat goes, and why (optional, kept with the release). Their seat opens
+ * for the next draw to fill (Terms clause 4: the place may be drawn again), or goes to someone drawn while no seat was
+ * open (`waiting`, the first of them), when there is one.
  */
 function ReleaseWindow({
   c,
   board,
-  nextOnList,
+  waiting,
   busy,
   onCancel,
   onConfirm,
 }: {
   c: DrawCardFull;
   board: Board;
-  nextOnList: { no: number; c: DrawCardFull } | null;
+  waiting: DrawCardFull | null;
   busy: boolean;
   onCancel: () => void;
   onConfirm: (note: string) => void;
 }) {
   const [note, setNote] = useState("");
   const seat = board.seats.indexOf(c.id);
-  const next = nextOnList && nextOnList.c.id !== c.id ? nextOnList : null;
-  const np = nextPlace(board);
-  const then = inWaitingList(np.round) ? ` The next draw is waiting list No. ${waitingNo(np.round, np.n)}.` : "";
   const where =
-    seat >= 0
-      ? `${seatName(board.round, seat + 1)} opens: the next draw takes it, before any other.`
-      : c.seat
-        ? inWaitingList(c.round)
-          ? `Their place, waiting list No. ${waitingNo(c.round, c.seat)}, is left open.${then}`
-          : `Their seat ${c.seat} in the draw is left open${next ? `: offer it to the next on the waiting list, No. ${next.no}, ${next.c.name}` : ""}.${then}`
-        : "This marks that they can't take part.";
+    seat < 0
+      ? "This marks that they can't take part."
+      : waiting
+        ? `Seat ${seat + 1} goes to ${waiting.name}, drawn while no seat was open.`
+        : `Seat ${seat + 1} opens: the next draw takes it.`;
   return (
     <Window title={`${c.name} can't take part?`} lines={[where, "If this was a mistake, Restore puts them back."]} busy={busy} confirm="Release" onCancel={onCancel} onConfirm={() => onConfirm(note)}>
       <label className="mt-4 block">

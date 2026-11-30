@@ -96,6 +96,9 @@ const EMAIL = "info@affhan.com";
  * dont make the 1 to 3 users as 1 to 1500 ... make this is random draw so true only and make the terms and conditions
  * perfection no fake everything is true and dont display the number"): every valid application, one a mobile number,
  * whatever it answered, all five places from everyone, and how the system picks, said as it is; no count anywhere.
+ * The same day the reserve applicants went (the owner: "there is no waiting list only 5 winners thats it"): the draw
+ * stops at its five winners, and clauses 4, 6 and 13 say a place a winner cannot take may be drawn again in the same
+ * way, which is what the draw's "Can't take part" does (the seat opens and the next draw fills it).
  */
 export const TRIP_TERMS: LegalDoc = {
   heading: ["AFFHAN Free China Business Trip", "Terms & Conditions"],
@@ -143,7 +146,6 @@ export const TRIP_TERMS: LegalDoc = {
         p("The five winners are selected through a digital random-selection process."),
         p("The list of entrants is entered into an automated random-selection system, which selects each winner at random using a secure random number generator."),
         p("The system does not rank applicants or decide who is better. It randomly selects the five applicants as described above."),
-        p("Affhan may also select reserve applicants through the same random-selection process, in the same way."),
         p("A selected applicant becomes a confirmed winner only after completing the required verification."),
       ],
     },
@@ -157,7 +159,7 @@ export const TRIP_TERMS: LegalDoc = {
         p("Before final confirmation, Affhan may verify the winner's:"),
         list("identity;", "application information;", "business information;", "eligibility; and", "required travel documents."),
         p("A selected winner must complete the required verification within the time provided by Affhan."),
-        p("If a selected winner cannot complete the verification or cannot participate, Affhan may offer the place to the next eligible reserve applicant."),
+        p("If a selected winner cannot complete the verification or cannot participate, Affhan may draw that place again, through the same random-selection process, from the applicants still in the selection."),
       ],
     },
     {
@@ -177,7 +179,7 @@ export const TRIP_TERMS: LegalDoc = {
         p("If a selected winner already has a valid visa suitable for the Trip, an eligible visa-related expense may be considered for reimbursement according to Affhan's reimbursement policy."),
         p("If a selected winner does not have the required visa, Affhan may assist with the visa process where operationally feasible."),
         p("Visa approval is decided by the relevant authorities. Affhan does not guarantee visa approval, issuance, processing time, or entry permission."),
-        p("If the required visa is refused, cancelled, withdrawn, or unavailable, Affhan may cancel that participant's selection and offer the place to the next eligible reserve applicant."),
+        p("If the required visa is refused, cancelled, withdrawn, or unavailable, Affhan may cancel that participant's selection and draw that place again in the same way."),
       ],
     },
     {
@@ -277,7 +279,7 @@ export const TRIP_TERMS: LegalDoc = {
           "the participant engages in serious misconduct; or",
           "circumstances beyond Affhan's reasonable control prevent participation.",
         ),
-        p("A selected winner who voluntarily withdraws may have their place offered to the next eligible reserve applicant."),
+        p("If a selected winner voluntarily withdraws, Affhan may draw their place again in the same way."),
       ],
     },
     {
@@ -368,7 +370,8 @@ export const TRIP_TERMS: LegalDoc = {
  * consent sheet link to them. On 2026-11-27 sections 3 and 12 said for some hours that not all five winners are drawn
  * (the Terms' clause 3 then gave the fifth place); they say again that all five are. On 2026-11-30 section 12 says the
  * screen shows each person drawn with their Trip ID (the owner: "show trip id in reveal ... show the trip id in
- * bottom"); the wall's tickets still carry none.
+ * bottom"); the wall's tickets still carry none. The same day section 12 lost its waiting list of reserve applicants
+ * (the owner: "there is no waiting list only 5 winners thats it"): the five winners are drawn.
  */
 export const TRIP_PRIVACY: LegalDoc = {
   heading: ["AFFHAN Free China Business Trip", "Privacy Policy"],
@@ -574,7 +577,7 @@ export const TRIP_PRIVACY: LegalDoc = {
       title: "Winner Information",
       blocks: [
         p("If you are selected as a winner, Affhan may publish or communicate limited winner information as part of the official winner announcement."),
-        p("The winners, and then a waiting list of reserve applicants, are drawn live, in front of an audience, on a screen. While each one is drawn, the screen shows everyone in the random-selection pool on a moving wall of tickets: each applicant's name, city and country. Each person drawn is then shown with their name, city, country and Trip ID. Mobile numbers, identity documents and passport answers are never shown on it. The draw may be recorded, and the recording shared through Affhan's official communication channels as part of the winner announcement."),
+        p("The five winners are drawn live, in front of an audience, on a screen. While each one is drawn, the screen shows everyone in the random-selection pool on a moving wall of tickets: each applicant's name, city and country. Each person drawn is then shown with their name, city, country and Trip ID. Mobile numbers, identity documents and passport answers are never shown on it. The draw may be recorded, and the recording shared through Affhan's official communication channels as part of the winner announcement."),
         p("Passport numbers, passport copies, visa documents, private contact information, and other sensitive travel information will not be publicly displayed as part of a standard winner announcement."),
       ],
     },

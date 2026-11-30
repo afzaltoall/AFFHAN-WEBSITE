@@ -1,4 +1,4 @@
-import { inWaitingList, roundName, seatName, waitingNo, type DrawCardPublic, type DrawPoolEntry } from "@/lib/lucky-draw-shared";
+import { type DrawCardPublic, type DrawPoolEntry } from "@/lib/lucky-draw-shared";
 
 /**
  * What the wall's pictures say, drawn on canvases the wall and the gift turn into textures (./stage.ts): a ticket's
@@ -6,10 +6,10 @@ import { inWaitingList, roundName, seatName, waitingNo, type DrawCardPublic, typ
  * the gift's tag and its wrapping paper. In the page's own fonts (Jost, and the trip's Bodoni for the winner's name),
  * read from the page and loaded before anything is drawn.
  *
- * Only what the TV may show (Privacy Policy section 12): name, city and country, and the seat or the place on the
- * waiting list. Never a Trip ID (the owner, 2026-11-25: "trip id kaata vendam and trip id display pana vendam"): a
- * ticket's entry carries one, to order the wall, and nothing here draws it. Never a mobile number: none reaches this
- * page.
+ * Only what the TV may show (Privacy Policy section 12): name, city and country, and the seat. Never a Trip ID (the
+ * owner, 2026-11-25: "trip id kaata vendam and trip id display pana vendam"): a ticket's entry carries one, to order
+ * the wall, and nothing here draws it (the person drawn shows theirs on a plate of the reveal, ./stage.ts). Never a
+ * mobile number: none reaches this page.
  */
 
 export interface Fonts {
@@ -307,11 +307,8 @@ function glint(ctx: Ctx, x: number, y: number, r: number) {
   ctx.fill();
 }
 
-/**
- * The medallion on the stub: a gold coin, its rim beaded. A winner's has a glint, and "Winner" and the year struck into
- * it; a waiting list's (`winner` false: they are not winners yet) the AFFHAN A and the year.
- */
-function medallion(ctx: Ctx, fonts: Fonts, cx: number, cy: number, r: number, year: string, winner = true) {
+/** The medallion on the stub: a gold coin, its rim beaded, a glint, and "Winner" and the year struck into it. */
+function medallion(ctx: Ctx, fonts: Fonts, cx: number, cy: number, r: number, year: string) {
   ctx.save();
   const coin = ctx.createRadialGradient(cx - r * 0.38, cy - r * 0.42, r * 0.08, cx, cy, r);
   coin.addColorStop(0, "#fff3cc");
@@ -339,20 +336,13 @@ function medallion(ctx: Ctx, fonts: Fonts, cx: number, cy: number, r: number, ye
   ctx.fillStyle = "#3a2507";
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
-  if (winner) {
-    glint(ctx, cx, cy - r * 0.36, r * 0.12);
-    ctx.font = `700 ${Math.round(r * 0.25)}px ${fonts.sans}`;
-    spacing(ctx, r * 0.035);
-    ctx.fillText("WINNER", cx + r * 0.017, cy + r * 0.1);
-  } else {
-    const size = r * 0.78;
-    ctx.textAlign = "left";
-    bodoniText(ctx, "A", cx - bodoniWidth(ctx, "A", size, fonts) / 2, cy + r * 0.2, size, fonts);
-    ctx.textAlign = "center";
-  }
+  glint(ctx, cx, cy - r * 0.36, r * 0.12);
+  ctx.font = `700 ${Math.round(r * 0.25)}px ${fonts.sans}`;
+  spacing(ctx, r * 0.035);
+  ctx.fillText("WINNER", cx + r * 0.017, cy + r * 0.1);
   ctx.font = `600 ${Math.round(r * 0.15)}px ${fonts.sans}`;
   spacing(ctx, r * 0.04);
-  ctx.fillText(year, cx + r * 0.02, cy + r * (winner ? 0.4 : 0.47));
+  ctx.fillText(year, cx + r * 0.02, cy + r * 0.4);
   spacing(ctx, 0);
   ctx.restore();
 }
@@ -362,12 +352,10 @@ function medallion(ctx: Ctx, fonts: Fonts, cx: number, cy: number, r: number, ye
  * innovative ... the effects must not touch the text"): black lacquer, the wall's own ticket made the winner's, every
  * word in gold on the black; a band of fine gold lines round its edge between gold rules, the only part the page's
  * light runs over (wall.css .lw-lift-foil); the stub with their seat over a gold medallion. Their name in the trip's
- * Bodoni, in capitals, in foil gold, as large as its line allows. Someone on the waiting list (2026-11-25: every round
- * after the draw) has the same card, named for the waiting list, its stub their number on it over the AFFHAN A: never
- * "Winner". No Trip ID anywhere on it (the owner, the same day: "trip id kaata vendam").
+ * Bodoni, in capitals, in foil gold, as large as its line allows. No Trip ID anywhere on it (the owner, 2026-11-25:
+ * "trip id kaata vendam"; asked on 2026-11-30 whether it should carry one, "leave the card as it is").
  */
 export function drawPass(ctx: Ctx, c: DrawCardPublic, fonts: Fonts, seats: number) {
-  const waiting = inWaitingList(c.round);
   const W = PASS_W;
   const H = PASS_H;
   const R = 46;
@@ -446,7 +434,7 @@ export function drawPass(ctx: Ctx, c: DrawCardPublic, fonts: Fonts, seats: numbe
     }
   };
   inGold(ctx, [L - 6, 100, 520, 64], (g) => tracked(g, "AFFHAN", L, 152, 52, 20));
-  passLabel(ctx, fonts, `${waiting ? "Waiting list" : "Winner"} · Lucky Draw ${year}`, right, 146, "right");
+  passLabel(ctx, fonts, `Winner · Lucky Draw ${year}`, right, 146, "right");
   const headRule = ctx.createLinearGradient(L, 0, right, 0);
   headRule.addColorStop(0, "rgb(231 194 108 / 0.7)");
   headRule.addColorStop(1, "rgb(231 194 108 / 0.06)");
@@ -541,8 +529,8 @@ export function drawPass(ctx: Ctx, c: DrawCardPublic, fonts: Fonts, seats: numbe
   ctx.fill();
   ctx.restore();
 
-  // The stub, in foil gold over the medallion: their seat in the draw ("Seat", 3, "of 5"), or their number on the
-  // waiting list ("Waiting list", 6), set in the middle of the room above the medallion.
+  // The stub, in foil gold over the medallion: their seat ("Seat", 3, "of 5"), set in the middle of the room above the
+  // medallion.
   const sx = main + STUB / 2;
   const numeral = (text: string, y: number, size: number) => {
     const wd = bodoniWidth(ctx, text, size, fonts);
@@ -553,18 +541,16 @@ export function drawPass(ctx: Ctx, c: DrawCardPublic, fonts: Fonts, seats: numbe
     });
   };
   const N = 220;
-  const label = waiting ? "Waiting list" : "Seat";
-  const n = c.seat ? String(waiting ? waitingNo(c.round, c.seat) : c.seat) : "—";
-  const under = waiting ? "" : `Of ${seats}`;
+  const n = c.seat ? String(c.seat) : "—";
   // From the label's top to the last line's foot (a label's capitals are 16 high; the numeral's 0.72 of its size),
   // centred between the band (y 80) and the medallion (y 736).
-  const tall = 16 + 50 + N * 0.72 + (under ? 52 + 16 : 0);
+  const tall = 16 + 50 + N * 0.72 + 52 + 16;
   const top = (80 + 736 - tall) / 2;
-  passLabel(ctx, fonts, label, sx, top + 16, "center");
+  passLabel(ctx, fonts, "Seat", sx, top + 16, "center");
   const base = top + 16 + 50 + N * 0.72;
   numeral(n, base, N);
-  if (under) passLabel(ctx, fonts, under, sx, base + 52 + 16, "center");
-  medallion(ctx, fonts, sx, 830, 94, year, !waiting);
+  passLabel(ctx, fonts, `Of ${seats}`, sx, base + 52 + 16, "center");
+  medallion(ctx, fonts, sx, 830, 94, year);
   ctx.restore();
 
   // A hairline just inside the edge, as a foil card has.
@@ -581,7 +567,7 @@ export function drawPass(ctx: Ctx, c: DrawCardPublic, fonts: Fonts, seats: numbe
 export const TAG_W = 512;
 export const TAG_H = 256;
 
-/** The gift's tag: cream card on a gold thread, "For" and whose gift it is: their seat, or their number on the waiting list (never a Trip ID). */
+/** The gift's tag: cream card on a gold thread, "For" and whose gift it is: their seat (never a Trip ID). */
 export function drawTag(ctx: Ctx, whose: string, fonts: Fonts) {
   const W = TAG_W;
   const H = TAG_H;
@@ -748,10 +734,9 @@ function engraved(ctx: Ctx, text: string, cx: number, y: number, size: number, f
 
 /**
  * The envelope's front for a winner, as an award's envelope carries its category: an engraved border, the shadow the
- * closed flap leaves along its edges, and under the seal "The Winner", a rule, and their seat ("Waiting List" and their
- * number on it, for the rounds after the draw).
+ * closed flap leaves along its edges, and under the seal "The Winner", a rule, and their seat.
  */
-export function drawEnvelopePocket(ctx: Ctx, card: Pick<DrawCardPublic, "round" | "seat">, fonts: Fonts) {
+export function drawEnvelopePocket(ctx: Ctx, card: Pick<DrawCardPublic, "seat">, fonts: Fonts) {
   const { w, h, flapH } = ENV_PX;
   ctx.clearRect(0, 0, w, h);
   goldPaper(ctx, w, h, 0);
@@ -774,7 +759,7 @@ export function drawEnvelopePocket(ctx: Ctx, card: Pick<DrawCardPublic, "round" 
   ctx.filter = "none";
   ctx.restore();
   const ink = "#3a2507";
-  engraved(ctx, inWaitingList(card.round) ? "Waiting List" : "The Winner", w / 2, 640, 92, fonts, ink);
+  engraved(ctx, "The Winner", w / 2, 640, 92, fonts, ink);
   ctx.save();
   ctx.fillStyle = "rgb(92 60 12 / 0.5)";
   ctx.fillRect(w / 2 - 120, 670, 240, 2);
@@ -783,7 +768,7 @@ export function drawEnvelopePocket(ctx: Ctx, card: Pick<DrawCardPublic, "round" 
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
   ctx.font = `500 34px ${fonts.sans}`;
-  ctx.fillText(card.seat ? seatName(card.round, card.seat) : roundName(card.round), w / 2, 724);
+  ctx.fillText(card.seat ? `Seat ${card.seat}` : "The draw", w / 2, 724);
   ctx.restore();
 }
 
@@ -921,10 +906,9 @@ function bodoniCentred(ctx: Ctx, text: string, x: number, y: number, size: numbe
 
 /**
  * The pack's print, in ink on clear (the pack's foil is its shader's): AFFHAN, a medallion with the A, "Winner Pack",
- * the lucky draw and the trip, inside an engraved border; lines where its crimped ends begin. `title`: "Winner Pack"
- * for the draw, "Waiting List" for the rounds after it (2026-11-25), so a pack never calls someone a winner who isn't.
+ * the lucky draw and the trip, inside an engraved border; lines where its crimped ends begin.
  */
-export function drawPack(ctx: Ctx, fonts: Fonts, title = "Winner Pack") {
+export function drawPack(ctx: Ctx, fonts: Fonts) {
   const { w, h } = PACK_PX;
   ctx.clearRect(0, 0, w, h);
   ctx.fillStyle = "#000";
@@ -957,7 +941,7 @@ export function drawPack(ctx: Ctx, fonts: Fonts, title = "Winner Pack") {
   ctx.stroke();
   ctx.globalAlpha = 0.9;
   bodoniCentred(ctx, "A", cx, cy + 112, 330, 0, fonts);
-  bodoniCentred(ctx, title, w / 2, 1000, 98, 2, fonts);
+  bodoniCentred(ctx, "Winner Pack", w / 2, 1000, 98, 2, fonts);
   ctx.globalAlpha = 0.6;
   ctx.fillRect(w / 2 - 170, 1042, 340, 3);
   ctx.globalAlpha = 0.85;

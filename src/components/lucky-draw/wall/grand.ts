@@ -10,9 +10,9 @@ import * as THREE from "three";
  *  - the winner's ticket spins out of the wall towards the room and, in a flash, is a gold foil pack, the AFFHAN
  *    Winner Pack, that lands in the middle with a jolt; spotlights sweep; it trembles, light gathering at its
  *    seams, and its top tears off, light bursting out of it as it falls away into the dark;
- *  - their seat ("SEAT 3"; on the waiting list, their number, "NO. 6"), cast in gold, rises out of the pack and lands
- *    with a shock, a glint running over it; it rushes past the room, and their city (and country) swings in the same
- *    way (the first detail was their Trip ID until 2026-11-25, the owner: "trip id kaata vendam");
+ *  - their Trip ID, cast in gold, rises out of the pack and lands with a shock, a glint running over it; it rushes past
+ *    the room, and their city (and country) swings in the same way (from 2026-11-25 to 2026-11-30 the first detail was
+ *    their seat instead, the owner: "trip id kaata vendam"; then "show trip id in the revealing ... same as before");
  *  - the spotlights close in, embers rise, the light pulses; a burst, and their name; their card spins in out of it and
  *    lands in the middle, rays turning behind it, for its three seconds, then down into its seat as the screen lights
  *    again;
@@ -268,7 +268,7 @@ const packFragment = /* glsl */ `
   }
 `;
 
-/** The AFFHAN Winner Pack ("Waiting List" for the rounds after the draw): a gold foil pack, its body and the strip along its top that tears off. */
+/** The AFFHAN Winner Pack: a gold foil pack, its body and the strip along its top that tears off. */
 export class GoldPack {
   readonly root = new THREE.Group();
   /** The strip, turning about the tear as it comes away. */
@@ -299,11 +299,6 @@ export class GoldPack {
       }
     }
     this.root.visible = false;
-  }
-
-  /** Its print: the draw's "Winner Pack", or the waiting list's (both drawn as the screen opens, so a swap costs nothing). */
-  ink(map: THREE.Texture) {
-    for (const m of this.mats) m.uniforms.uMap.value = map;
   }
 
   /** One moment: the time (its foil's light), its charge, its opening's light, how far the strip has come away (0 to 1), its fading. */

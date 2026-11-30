@@ -56,7 +56,7 @@ function rng(seed) {
 
 const id = (n) => `TRIP-26-${String(n).padStart(5, "0")}`;
 const entry = (n) => [id(n), `Person ${n}`, "Chennai", "India"];
-const card = (n, over = {}) => ({ id: `d${n}`, number: n, tripId: id(n), name: `Person ${n}`, city: "Chennai", country: "India", drawnAt: "2026-11-25T10:00:00.000Z", poolSize: 100, round: 1, seat: 1, out: false, ...over });
+const card = (n, over = {}) => ({ id: `d${n}`, number: n, tripId: id(n), name: `Person ${n}`, city: "Chennai", country: "India", drawnAt: "2026-11-25T10:00:00.000Z", poolSize: 100, seat: 1, out: false, ...over });
 
 /** The screen's edge, either side of the middle (the camera is set back so the columns fill the width). */
 const EDGE = (GRID.cols / 2) * GRID.pitchX;
@@ -64,7 +64,7 @@ const seen = (c, p) => flatX(GRID, c, p) + GRID.tileW / 2 > -EDGE && flatX(GRID,
 
 test("the wall: everyone who can be drawn, and every winner still holding a seat in gold, in Trip ID order", () => {
   const pool = [entry(5), entry(1), entry(3)];
-  const cards = [card(2, { round: 1, seat: 1 }), card(4, { round: 1, seat: null, out: true }), card(6, { round: 2, seat: 3 }), card(3, { seat: 2 })];
+  const cards = [card(2, { seat: 1 }), card(4, { seat: null, out: true }), card(6, { seat: 3 }), card(3, { seat: 2 })];
   const w = wallOf(pool, cards);
   assert.deepEqual(
     w.entries.map((e) => e[0]),

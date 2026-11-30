@@ -2,18 +2,17 @@ import { TRIP_FACTS } from "@/lib/trip-legal";
 
 /**
  * The Free China Trip's lucky draw (the owner, 2026-11-10: "a lucky draw page which our CEO will click to draw the
- * lucky person ... our target is 5 persons, each draw 1 person ... make it infinity: even after 5, if someone says they
- * can't, we spin again"). What the server, the console and the TV screen share: the seats, how they are filled, and
- * how a person's name and city are set. No database here, so a test can load it as it is.
+ * lucky person ... our target is 5 persons, each draw 1 person"). What the server, the console and the TV screen share:
+ * the seats, how they are filled, and how a person's name and city are set. No database here, so a test can load it
+ * as it is.
  *
- * Five seats (the Terms' five winners), drawn in rounds (the owner, the same day: "after completing 5 seats ... give a
- * next option, click it and draw 2 opens"). Each round has five seats of its own, filled in order from seat 1. When
- * all five are taken, the screen and the console offer the next round; the next draw then takes seat 1 of round 2,
- * the round before kept as it was. Round 1 is the draw, and every round after it the waiting list (2026-11-25;
- * inWaitingList below): "Start waiting list", then "Continue waiting list". Someone who can't take part (released, or
- * their application taken out as spam or deleted) leaves their seat open, and the next draw fills it before any other
- * while it is in the current round (Terms clause 4: "offer the place to the next eligible reserve applicant"). So Draw
- * always works: there is always another person to draw, until nobody is left.
+ * Five seats, the Terms' five winners, filled in order from seat 1, and nothing after them (the owner, 2026-11-30, the
+ * day before the draw: "there is no waiting list only 5 winners thats it ... remove the waiting list feature and
+ * option"): once all five are taken the draw is complete, and the server draws nobody more (drawOne). Someone who can't
+ * take part (released, or their application taken out as spam or deleted) leaves their seat open, and the next draw
+ * fills it: the Terms say the place may be drawn again in the same way (clauses 4, 6 and 13). From 2026-11-10 to
+ * 2026-11-30 the seats were drawn in rounds without end, every round after the first a waiting list ("Start waiting
+ * list"); all of it is gone.
  */
 export const DRAW_SEATS = TRIP_FACTS.winners;
 
@@ -45,8 +44,8 @@ export interface DrawPerson {
 }
 
 /** One draw as the TV screen may have it: the Terms allow limited winner information to be shown, never private
- *  contact details (Privacy Policy section 12), so no mobile number, and nothing of who pressed Draw. Its Trip ID only
- *  finds the person on the wall; the screen never shows it (2026-11-25). */
+ *  contact details (Privacy Policy section 12), so no mobile number, and nothing of who pressed Draw. Its Trip ID finds
+ *  the person on the wall, and is shown for the person drawn (the reveal, their seat), never on the wall's tickets. */
 export interface DrawCardPublic {
   id: string;
   number: number;
@@ -58,9 +57,7 @@ export interface DrawCardPublic {
   drawnAt: string;
   /** How many were in the draw when this one was drawn. */
   poolSize: number;
-  /** The round it was drawn in. */
-  round: number;
-  /** Its seat in that round (1 to 5), or null once released. */
+  /** Its seat (1 to 5), or null: released, or holding none (seatDraws: `unseated`). */
   seat: number | null;
   /** Released by the team (can't take part), or taken out as spam or deleted since: no longer holds a seat. */
   out: boolean;
@@ -85,12 +82,10 @@ export interface DrawBoard<C extends DrawCardPublic = DrawCardPublic> {
   poolSize: number;
   /** Every draw in this mode, in the order drawn. */
   cards: C[];
-  /** The current round's five seats: each a draw's id, or null while open. */
+  /** The five seats: each a draw's id, or null while open. */
   seats: (string | null)[];
-  /** The current round (1 before any draw). */
-  round: number;
-  /** Every round's five seats, round 1 first. */
-  rounds: (string | null)[][];
+  /** Draws holding no seat though never released (seatDraws): none, unless an application was put back from spam or deleted after its seat was drawn again. */
+  unseated: string[];
   /** The draw the screen shows large: the last one made, while it still holds its seat. */
   latest: string | null;
   /** Whether applications are still being taken (the live draw waits for them to close). */
@@ -102,10 +97,10 @@ export interface DrawBoard<C extends DrawCardPublic = DrawCardPublic> {
 /**
  * One person in the draw as the TV screen has them (the owner, 2026-11-10: "everyone who applied, their names in a line,
  * a list ... it scrolls, an arrow at the side, wherever it stops, that one"): Trip ID, name, city, country. Never a
- * mobile number. The screen shows the name, the city and the country; the Trip ID only orders the wall and finds a
- * person on it, and is never drawn or written anywhere on the screen (the owner, 2026-11-25: "trip id kaata vendam and
- * trip id display pana vendam"). The trip's Privacy Policy, section 12, says what the screen shows; change the two
- * together.
+ * mobile number. The wall's tickets show the name, the city and the country; the Trip ID orders the wall and finds a
+ * person on it, and no ticket carries it (the owner, 2026-11-25: "trip id kaata vendam"); only the person drawn is
+ * shown with theirs, from their draw (2026-11-30). The trip's Privacy Policy, section 12, says what the screen shows;
+ * change the two together.
  */
 export type DrawPoolEntry = [tripId: string, name: string, city: string, country: string];
 
@@ -121,20 +116,27 @@ export interface DrawPool {
 export const compareTripIds = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 export interface Seating {
-  /** Every round's five seats, round 1 first; the last is the current round. */
-  rounds: (string | null)[][];
-  /** Each draw's round, and its seat in that round (from 1; null once released), by its id. */
-  roundOf: Record<string, number>;
+  /** The five seats, seat 1 first: each a draw's id, or null while open. */
+  seats: (string | null)[];
+  /** Each draw's seat (from 1), or null (released, or holding none), by its id. */
   seatOf: Record<string, number | null>;
   /** Released or taken out, in the order it happened. */
   out: string[];
+  /** Drawn and never released, but holding no seat, in the order drawn (see seatDraws). */
+  unseated: string[];
 }
 
 /**
  * Who holds which seat, worked out from the draws alone (never stored): every draw and every release played in the
- * order they happened. A draw takes the first open seat of the current round, or, when all five are taken, seat 1 of
- * a new round. A release opens its holder's seat (in whichever round). Someone taken out as spam or deleted without a
- * release counts as released after everything else. Restoring a release (its time cleared) is as if it never happened.
+ * order they happened. A draw takes the first open seat; a release opens its holder's seat. Someone taken out as spam
+ * or deleted without a release counts as released after everything else. Restoring a release (its time cleared) is as
+ * if it never happened.
+ *
+ * Every draw finds a seat open: the server draws only while one is (drawOne), and undoes a release only while one is
+ * (restoreDraw). One way is left to a draw finding none: the application of someone released by being taken out as spam
+ * or deleted, put back in Participants after their seat was drawn again. A draw that finds no seat open holds none
+ * (`unseated`) until a seat opens, which it then takes before any later draw could; the console asks for one of them to
+ * be marked Can't take part.
  */
 export function seatDraws(
   draws: readonly { id: string; number: number; drawnAt: string; releasedAt: string | null; removed?: boolean }[],
@@ -152,70 +154,49 @@ export function seatDraws(
   }
   // In time order; at the same moment a draw before a release, and draws in their own order.
   steps.sort((a, b) => a.at - b.at || Number(a.release) - Number(b.release) || a.number - b.number);
-  const empty = () => Array.from({ length: seats }, (): string | null => null);
-  const rounds: (string | null)[][] = [empty()];
-  const roundOf: Record<string, number> = {};
+  const held = Array.from({ length: seats }, (): string | null => null);
   const seatOf: Record<string, number | null> = {};
   const out: string[] = [];
+  const unseated: string[] = [];
   for (const s of steps) {
     if (!s.release) {
-      let current = rounds[rounds.length - 1];
-      let i = current.indexOf(null);
-      if (i < 0) {
-        current = empty();
-        rounds.push(current);
-        i = 0;
+      const i = held.indexOf(null);
+      if (i >= 0) {
+        held[i] = s.id;
+        seatOf[s.id] = i + 1;
+      } else {
+        unseated.push(s.id);
+        seatOf[s.id] = null;
       }
-      current[i] = s.id;
-      roundOf[s.id] = rounds.length;
-      seatOf[s.id] = i + 1;
       continue;
     }
     out.push(s.id);
-    for (const round of rounds) {
-      const i = round.indexOf(s.id);
-      if (i >= 0) round[i] = null;
-    }
     seatOf[s.id] = null;
+    const i = held.indexOf(s.id);
+    if (i >= 0) {
+      // Their seat opens; a draw holding none takes it, the earliest first.
+      const next = unseated.shift();
+      held[i] = next ?? null;
+      if (next !== undefined) seatOf[next] = i + 1;
+    } else {
+      const k = unseated.indexOf(s.id);
+      if (k >= 0) unseated.splice(k, 1);
+    }
   }
-  return { rounds, roundOf, seatOf, out };
+  return { seats: held, seatOf, out, unseated };
 }
 
-/** Where the next draw goes: the first open seat of the current round, or seat 1 of the next round once all are taken. */
-export function nextPlace(board: Pick<DrawBoard, "seats" | "round">): { n: number; round: number } {
+/** The seat the next draw takes (from 1), or null once all five are taken: the draw is complete. */
+export function nextSeat(board: Pick<DrawBoard, "seats">): number | null {
   const open = board.seats.indexOf(null);
-  return open >= 0 ? { n: open + 1, round: board.round } : { n: 1, round: board.round + 1 };
+  return open >= 0 ? open + 1 : null;
 }
 
-/** Whether every seat of the current round is taken (the next draw starts a new round). */
-export const roundFull = (board: Pick<DrawBoard, "seats">) => board.seats.length > 0 && board.seats.every(Boolean);
+/** Whether every seat is taken: the draw is complete, and nobody more is drawn. */
+export const drawComplete = (board: Pick<DrawBoard, "seats">): boolean => board.seats.length > 0 && board.seats.every(Boolean);
 
-/**
- * The draw and its waiting list (the owner, 2026-11-25, over the screen's "Round 1 complete" and "Start round 2": "edhula
- * round maari vendam ... first panrom la adhu draw va erukatum ... remaining la next set waiting list vachupom"): round
- * 1's five seats are the draw, the Terms' five winners; every round after it is the waiting list, the Terms' reserve
- * applicants (clause 3: drawn "through the same random-selection process, in the same way"; clause 4: a place a winner
- * can't take goes to "the next eligible reserve applicant"), its places numbered on in the order they are drawn: round
- * 2's five are No. 1 to 5, round 3's No. 6 to 10. Only the words are new: the rounds and how they fill are as they were.
- */
-export const inWaitingList = (round: number): boolean => round >= 2;
-/** A waiting-list place's number, from its round and seat: round 2's seat 1 is No. 1, round 3's seat 1 No. 6. */
-export const waitingNo = (round: number, seat: number): number => (round - 2) * DRAW_SEATS + seat;
-/** What a round is called: "The draw", then "Waiting list". */
-export const roundName = (round: number): string => (inWaitingList(round) ? "Waiting list" : "The draw");
-/** A seat's own mark in its round: "Seat" and 3 in the draw, "No." and 6 on the waiting list. */
-export const seatMark = (round: number, seat: number): { word: string; n: number } =>
-  inWaitingList(round) ? { word: "No.", n: waitingNo(round, seat) } : { word: "Seat", n: seat };
-/** "Seat 3" in the draw, "No. 6" on the waiting list. */
-export const seatName = (round: number, seat: number): string => {
-  const m = seatMark(round, seat);
-  return `${m.word} ${m.n}`;
-};
-/** A place in words: "Seat 3 of 5" in the draw, "Waiting list · No. 6" after it. */
-export const placeWords = (p: { n: number; round: number }): string =>
-  inWaitingList(p.round) ? `Waiting list · No. ${waitingNo(p.round, p.n)}` : `Seat ${p.n} of ${DRAW_SEATS}`;
-/** What starts the next round once this one is full: the waiting list after the draw, then more of it. */
-export const nextRoundWords = (round: number): string => (inWaitingList(round) ? "Continue waiting list" : "Start waiting list");
+/** A seat in words, as the TV and the console say it: "Seat 3 of 5". */
+export const seatWords = (seat: number): string => `Seat ${seat} of ${DRAW_SEATS}`;
 
 /** Small words that stay small inside a name ("Mohamed bin Rashid", "Lucas da Silva"). */
 const PARTICLES = new Set(["bin", "binti", "bint", "van", "von", "der", "de", "da", "di", "du"]);

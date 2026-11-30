@@ -167,7 +167,7 @@ test("a draw: one at a time under the draw's lock, once per press, chosen by the
   assert.ok(lock > 0 && again > lock && choose > again, "the lock, then the same press answered, then a choice");
   assert.doesNotMatch(draw, /Math\.random/);
   // This press's draw read after the lock: a press already answered draws nobody.
-  assert.match(draw, /SELECT \(SELECT "id" FROM "TripDraw" WHERE "requestId" = \$\{requestId\} LIMIT 1\) AS "done"`;\s*if \(done\) return \{ ok: true, id: done, again: true \};/, "never anyone already drawn");
+  assert.match(draw, /SELECT \(SELECT "id" FROM "TripDraw" WHERE "requestId" = \$\{requestId\} LIMIT 1\) AS "done", \$\{heldNow\(mode\)\} AS "held"`;\s*if \(done\) return \{ ok: true, id: done, again: true \};/, "never anyone already drawn");
   assert.match(draw, /const everyone = \(tripIds \?\? \[\]\)\.sort\(compareTripIds\);/, "in the list's own order");
   assert.match(draw, /createHash\("sha256"\)\.update\(everyone\.join\("\\n"\)\)/);
   assert.match(draw, /clock_timestamp\(\) AT TIME ZONE 'UTC'/, "dated after the lock, in the order drawn");
@@ -229,7 +229,8 @@ test("no live draw while applications are open: a localhost (always open) on the
 
 test("the trip's Privacy Policy says what the draw's screen shows, and what it never does", () => {
   const text = JSON.stringify(TRIP_PRIVACY.sections.find((x) => x.n === 12));
-  assert.match(text, /The winners, and then a waiting list of reserve applicants, are drawn live, in front of an audience, on a screen\./);
+  assert.match(text, /The five winners are drawn live, in front of an audience, on a screen\./);
+  assert.doesNotMatch(text, /waiting list|reserve/i);
   assert.match(text, /each applicant's name, city and country/);
   assert.match(text, /Each person drawn is then shown with their name, city, country and Trip ID\. Mobile numbers, identity documents and passport answers are never shown on it\./);
   assert.equal(TRIP_PRIVACY.updated, "30 November 2026");
@@ -269,22 +270,75 @@ test("the TV shows the Trip ID of the person drawn, in the reveal and in their s
   assert.doesNotMatch(read("src/components/lucky-draw/wall/board.ts"), /tripId/);
 });
 
-// The same day: the first five are the draw, the rest a waiting list. Someone on the waiting list is never called a
-// winner on the screen (the pack, the climax, the pass), and the words on the TV and the console are the shared ones.
-test("the draw and its waiting list: nobody on the waiting list is called a winner", () => {
+// 2026-11-30, the day before the draw, the owner: "there is no waiting list only 5 winners thats it so remove the
+// waiting list feature and option only 5 winners thats it". Five seats and nothing after them: the server draws nobody
+// once five hold a seat, never undoes a release into a sixth, the TV and the console offer nothing more ("Draw
+// complete"), everyone drawn is a Winner on the screen, and the Terms keep no reserve applicants: a place a winner
+// cannot take may be drawn again, which is what Can't take part does.
+test("five winners and no more: no waiting list on the server, the TV, the console or in the Terms", () => {
+  const server = read("src/lib/server/lucky-draw.ts");
+  const draw = server.slice(server.indexOf("export async function drawOne("), server.indexOf("export async function releaseDraw("));
+  const dedupe = draw.indexOf("if (done) return { ok: true, id: done, again: true };");
+  const full = draw.indexOf(`if (held >= DRAW_SEATS) return { ok: false, reason: "complete" };`);
+  const choose = draw.indexOf("crypto.randomInt(everyone.length)");
+  assert.ok(dedupe > 0 && full > dedupe && choose > full, "the same press is answered first, then a complete draw refused, before anyone is chosen");
+  assert.match(draw, /SELECT \(SELECT "id" FROM "TripDraw" WHERE "requestId" = \$\{requestId\} LIMIT 1\) AS "done", \$\{heldNow\(mode\)\} AS "held"/);
+  assert.match(server, /const heldNow = \(mode: DrawMode\) => Prisma\.sql`\(\s*SELECT count\(\*\)::int FROM "TripDraw" d JOIN "TripApplication" a ON a\."id" = d\."applicationId"\s*WHERE d\."mode" = \$\{mode\} AND d\."releasedAt" IS NULL AND a\."status" NOT IN \('spam', 'deleted'\)\)`;/);
+  const restore = server.slice(server.indexOf("export async function restoreDraw("), server.indexOf("export async function clearDraws("));
+  const lockAt = restore.indexOf("await tx.$queryRaw(DRAW_LOCK);");
+  const fullAt = restore.indexOf(`if (held >= DRAW_SEATS) return "full";`);
+  const undoAt = restore.indexOf('UPDATE "TripDraw" SET "releasedAt" = NULL');
+  assert.ok(lockAt > 0 && fullAt > lockAt && undoAt > fullAt, "a restore into a sixth seat is refused, under the lock, before anything is undone");
+  const drawRoute = read(`${API}/draw/route.ts`);
+  assert.match(drawRoute, /if \(drawn\.reason === "complete"\) return NextResponse\.json\(\{ error: "All five winners have been drawn\.", reason: "complete" \}, \{ status: 409 \}\);/);
+  const releaseRoute = read(`${API}/release/route.ts`);
+  assert.match(releaseRoute, /if \(restored === "full"\) \{/);
+  assert.match(releaseRoute, /reason: "full"[\s\S]{0,120}\{ status: 409,/);
+
+  // Nothing of the waiting list anywhere in the draw's code, and nobody drawn is called anything but a winner.
+  const files = [
+    "src/lib/lucky-draw-shared.ts",
+    "src/lib/server/lucky-draw.ts",
+    "src/components/lucky-draw/wall/DrawWall.tsx",
+    "src/components/lucky-draw/wall/stage.ts",
+    "src/components/lucky-draw/wall/faces.ts",
+    "src/components/lucky-draw/wall/grand.ts",
+    "src/components/lucky-draw/wall/board.ts",
+    "src/components/admin/LuckyDrawBoard.tsx",
+  ];
+  for (const f of files) {
+    assert.doesNotMatch(read(f), /waiting list|inWaitingList|waitingNo|nextRoundWords|roundName|seatMark|nextPlace|roundFull|(?<!Math)\.rounds?\b|packInks/i, f);
+  }
   const stage = read("src/components/lucky-draw/wall/stage.ts");
-  assert.match(stage, /this\.grandPack\.ink\(waiting \? this\.packInks\.waiting : this\.packInks\.winner\);/);
-  assert.match(stage, /drawPlate\(ctx, inWaitingList\(card\.round\) \? "Waiting list" : "Winner", card\.name\.toUpperCase\(\), "", this\.opts\.fonts\)/);
+  assert.match(stage, /if \(ctx\) drawPlate\(ctx, "Winner", card\.name\.toUpperCase\(\), "", this\.opts\.fonts\);/, "the climax: Winner and the name");
+  assert.match(stage, /this\.grandPack = new GoldPack\(packInk\);/, "one pack, the Winner Pack");
   const faces = read("src/components/lucky-draw/wall/faces.ts");
-  assert.match(faces, /passLabel\(ctx, fonts, `\$\{waiting \? "Waiting list" : "Winner"\} · Lucky Draw \$\{year\}`, right, 146, "right"\);/);
-  assert.match(faces, /medallion\(ctx, fonts, sx, 830, 94, year, !waiting\);/);
+  assert.match(faces, /passLabel\(ctx, fonts, `Winner · Lucky Draw \$\{year\}`, right, 146, "right"\);/);
+  assert.match(faces, /medallion\(ctx, fonts, sx, 830, 94, year\);/);
+  assert.match(faces, /bodoniCentred\(ctx, "Winner Pack", w \/ 2, 1000, 98, 2, fonts\);/);
+
+  // The TV: "Draw complete" once all five are drawn, the button gone, and a press then draws nobody.
   const wall = read("src/components/lucky-draw/wall/DrawWall.tsx");
-  assert.match(wall, /\{drawing \? "Drawing…" : nextRound \? nextRoundWords\(round\) : "Draw"\}/);
-  assert.match(wall, /<p className="lw-round">\{roundName\(round\)\}<\/p>/);
-  assert.doesNotMatch(wall, /`Round |Start round/);
+  assert.match(wall, /return n \? `Seat \$\{n\} next` : "Draw complete";/);
+  assert.match(wall, /const complete = !!board && drawComplete\(board\);/);
+  assert.match(wall, /\{!complete && \(\s*<>\s*<button\s+type="button"\s+className="lw-draw"/, "no Draw button once complete");
+  assert.match(wall, /\{drawing \? "Drawing…" : "Draw"\}/, "the button only ever draws");
+  assert.match(wall, /if \(busy\.current[^\n]*\) return;\s*(?:\{\}\s*)?if \(drawComplete\(board\)\) return;/, "a press once complete draws nobody");
+  assert.match(wall, /<p className="lw-seats-title">The draw<\/p>/);
+  // The console: Draw seat n, or Draw complete; nothing to start after it.
   const consoleBoard = read("src/components/admin/LuckyDrawBoard.tsx");
-  assert.match(consoleBoard, /\{nextRoundWords\(board\.round\)\}/);
-  assert.doesNotMatch(consoleBoard, /Round \{|`Round |Start round/);
+  assert.match(consoleBoard, /\{upNext === null \? \(\s*<span[^>]*>Draw complete: all \{DRAW_SEATS\} winners drawn<\/span>/);
+  assert.match(consoleBoard, /Draw seat \{upNext\}/);
+  assert.doesNotMatch(consoleBoard, /setStarted|Start round|Start waiting|Continue waiting/);
+
+  // The Terms: five winners, no reserve applicants; a place a winner cannot take may be drawn again.
+  const terms = JSON.stringify(TRIP_TERMS);
+  assert.doesNotMatch(terms, /reserve|waiting list/i);
+  const clause = (n) => JSON.stringify(TRIP_TERMS.sections.find((x) => x.n === n));
+  assert.match(clause(4), /If a selected winner cannot complete the verification or cannot participate, Affhan may draw that place again, through the same random-selection process, from the applicants still in the selection\./);
+  assert.match(clause(6), /Affhan may cancel that participant's selection and draw that place again in the same way\./);
+  assert.match(clause(13), /If a selected winner voluntarily withdraws, Affhan may draw their place again in the same way\./);
+  assert.doesNotMatch(JSON.stringify(TRIP_PRIVACY), /reserve applicant|waiting list/i);
 });
 
 test("the console has its row, under Free China Trip", () => {
@@ -362,7 +416,7 @@ test("the console's Lucky draw: a name opens Participants' own panel, read again
   assert.match(board, /<ApplicationPanel a=\{application\} lead=\{opened\.lead\} onClose=\{\(\) => setOpened\(null\)\} \/>/);
   assert.match(board, /const openPerson = \(c: DrawCardFull\) => openApplication\(c\.applicationId, c\.name, c\.tripId, drawRows\(c, mode\)\);/, "a drawn name opens with the draw's own lines");
   assert.doesNotMatch(board, /<ApplicationPanel[^>]*onStatus/, "no status buttons from the draw's page");
-  assert.equal((board.match(/<Person c=\{c\} onOpen=\{openPerson\} \/>/g) ?? []).length, 3, "every name: this round's seats, the rounds before, those who can't take part");
+  assert.equal((board.match(/<Person c=\{c\} onOpen=\{openPerson\} \/>/g) ?? []).length, 3, "every name: the five seats, anyone drawn without a seat, those who can't take part");
   const panel = read("src/components/admin/TripApplicationsBoard.tsx");
   assert.match(panel, /\{onStatus && \(\s*<div className="flex flex-wrap items-center gap-1\.5 text-\[12\.5px\]">/);
   assert.match(panel, /\.\.\.\(onStatus \? \[\] : \[\["Status", STATUS_WORD\[a\.status as Status\] \?\? a\.status\] as \[string, React\.ReactNode\]\]\),/);
