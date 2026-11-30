@@ -222,14 +222,16 @@ test("the gold backs roll on between draws, and a press never stops them: the dr
   }
 });
 
-test("the roll: from rest, smoothly, never back, never racing, to rest exactly on its column, the landing about thirty seconds after the press", () => {
+test("the roll: from rest, smoothly, never back, never racing, to rest exactly on its column, the landing about fifteen seconds after the press", () => {
   const r = rng(11);
   for (let i = 0; i < 400; i++) {
     const p0 = r() * 5000;
     const ta = 0.05 + r() * 1.5;
     const { roll, end, roll0, land } = drawPlan(p0, ta);
     assert.equal(end, Math.round(end));
-    assert.ok(end - p0 >= 5 * GRID.cols - 1 && end - p0 < 6 * GRID.cols, `about five screens of names pass (${(end - p0).toFixed(1)} columns)`);
+    // Fifteen seconds since 2026-11-30 (thirty, about five screens, from 2026-11-11): about a screen of names passes.
+    assert.ok(end - p0 >= GRID.cols && end - p0 < 2 * GRID.cols, `about a screen of names passes (${(end - p0).toFixed(1)} columns)`);
+    assert.equal(SEARCH_T, 15, "the owner's fifteen seconds");
     assert.ok(roll.td >= roll.acc, "it reaches its pace before it slows");
     const stop = roll.td + roll.dec;
     assert.ok(Math.abs(rollAt(roll, stop).p - end) < 1e-9, "it rests exactly on its column");

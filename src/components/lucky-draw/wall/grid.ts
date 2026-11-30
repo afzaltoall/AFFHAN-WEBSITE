@@ -10,11 +10,12 @@
  * people start, start + 1, ... in Trip ID order (wrapping round the end), and the screen shows columns p + 1 to
  * p + cols when the rows have rolled to p. At the opening, the top row starts with TRIP-26-00001.
  *
- * A draw, about thirty seconds from the press to the landing (the owner: "make it 30 seconds"):
+ * A draw, about fifteen seconds from the press to the landing (the owner, 2026-11-30: "the lucky draw process is in 30
+ * seconds now make it to 15 seconds"; it was thirty from 2026-11-11, "make it 30 seconds"):
  *   - the moment Draw is pressed, the tickets turn face down in a wave: a wall of gold backs, held while the server
  *     draws;
  *   - they turn face up again with new names (each row in Trip ID order from a new place, the person drawn among them
- *     in their own place, off to the right), and the rows roll, calmly, about five screens of names passing;
+ *     in their own place, off to the right), and the rows roll, calmly, about a screen of names passing;
  *   - while they roll, the light jumps from ticket to ticket, a snap each time, about six a second, across, up, down and
  *     corner to corner, keeping its way and bouncing off the screen's edges;
  *   - the rows slow and stop on a whole column; then, the wall still for six seconds, the light slows, holding longer
@@ -109,8 +110,11 @@ export const ACC_T = 1.5;
 export const DEC_T = 4;
 /** The rows set off this long after the face-up wave begins (its last tickets still turning). */
 export const ROLL_AFTER = 0.6;
-/** Seconds from the press to the light's landing when the server answers in time, and the last of them, on the still wall. */
-export const SEARCH_T = 30;
+/**
+ * Seconds from the press to the light's landing when the server answers in time, and the last of them, on the still wall
+ * (15 since 2026-11-30, on the owner's word; the still wall's six seconds, where the light slows, are as they were).
+ */
+export const SEARCH_T = 15;
 export const TAIL_T = 6;
 /** How long the rows roll, from rest to rest: what the search leaves after the gold backs and before the still wall. */
 const ROLL_T = SEARCH_T - TAIL_T - (ALL_DOWN + BACKS_T + ROLL_AFTER);
