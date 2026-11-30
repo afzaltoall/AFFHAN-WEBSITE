@@ -5,13 +5,9 @@ import { prisma } from "@/lib/prisma";
 import { applicationWindow } from "@/lib/trip-application";
 import {
   DRAW_SEATS,
-  FIRST_GROUP_FROM,
-  FIRST_GROUP_TO,
   compareTripIds,
   personName,
   seatDraws,
-  seatFromFirstGroup,
-  seatOfNextDraw,
   type DrawBoard,
   type DrawCardFull,
   type DrawCardPublic,
@@ -26,18 +22,14 @@ import {
  * of TripDraw, read and written in plain SQL as TripStage is: a database without the table yet (its migration not
  * applied) reads as no draws, with `ready` false, rather than failing.
  *
- * Who is in the draw: applications that said yes to "Do you have a valid passport?", not marked spam or deleted, one
- * chance per person (one per mobile number: someone who applied twice, through "Registered again", is in once, by
- * their first such application), not already drawn in this mode. That is the one rule since 2026-11-27, two days
- * after applications closed and before any live draw (the owner, over Participants' "Valid passport 9349": "make the
- * valid passport persons only come"; Terms clause 3 says so): 9,349 people that morning. From 2026-11-25 to then it
- * also asked "Yes, I run a business" and left out every application sent through an employee's link, 3,149 people;
- * neither matters now. Seats 1 to 3 of every round are drawn only from those among the first 1,540 applications
- * received (TRIP-26-00001 to TRIP-26-01540; 1,397 people), seats 4 and 5 from everyone (the owner, 2026-11-23; Terms
- * clause 3 says so): the seat a press will fill is worked out first (seatOfNextDraw), then the draw is made from its
- * group, and the row's pool size and fingerprint are that group's. Every seat is drawn so: none is ever given before
- * the draw (a way to give one was built on 2026-11-27, used for some hours, and removed on 2026-11-29 on the owner's
- * word, "remove that").
+ * Who is in the draw: everyone who applied, every application not marked spam or deleted, one chance per person (one
+ * per mobile number: someone who applied twice, through "Registered again", is in once, by their first application),
+ * not already drawn in this mode; whatever they answered and however they applied. That is the rule since 2026-11-30,
+ * the day before the draw (the owner: "all the 11196 users on the lucky draw ... dont make the 1 to 3 users as 1 to
+ * 1500 ... make this is random draw so true only"; Terms clause 3 says so): 11,196 people that morning. Every seat of
+ * every round is drawn from all of them. Before then: a valid passport was asked (2026-11-10 to 2026-11-30), "Yes, I
+ * run a business" and no employee's link (2026-11-25 to 2026-11-27), seats 1 to 3 only from the first 1,540
+ * applications (2026-11-23 to 2026-11-30), and for some hours a seat given before the draw (2026-11-27); all gone.
  *
  * How one is drawn: in one transaction holding the draw's own lock (two presses at once are drawn one after the
  * other, never the same person twice), everyone in the draw is read and put in Trip ID order, one is chosen with the
@@ -61,8 +53,7 @@ const notDrawn = (mode: DrawMode) => Prisma.sql`
 const pool = (mode: DrawMode, drawn = true) => Prisma.sql`
   SELECT DISTINCT ON (COALESCE(a."customerKey", a."id")) a."id", a."referenceNo", a."fullName", a."city", a."country"
   FROM "TripApplication" a
-  WHERE a."status" NOT IN ('spam', 'deleted')
-    AND a."hasPassport" = true${drawn ? notDrawn(mode) : Prisma.empty}
+  WHERE a."status" NOT IN ('spam', 'deleted')${drawn ? notDrawn(mode) : Prisma.empty}
   ORDER BY COALESCE(a."customerKey", a."id"), a."createdAt", a."id"`;
 
 /**
@@ -76,15 +67,8 @@ const poolArrays = (mode: DrawMode, drawn = true) => Prisma.sql`
   SELECT array_agg(p."referenceNo") AS "tripIds", array_agg(p."fullName") AS "names", array_agg(p."city") AS "cities", array_agg(p."country") AS "countries"
   FROM (${pool(mode, drawn)}) p`;
 
-/**
- * Everyone in the draw in `mode` now, as their Trip IDs alone, in one array: who they are is all a draw needs. `first`:
- * only those among the first 1,540 applications (seats 1 to 3), by the Trip ID of their place in the draw (a person's
- * first application, as the pool keeps it).
- */
-const poolTripIds = (mode: DrawMode, first = false) =>
-  first
-    ? Prisma.sql`SELECT array_agg(p."referenceNo") FROM (${pool(mode)}) p WHERE p."referenceNo" BETWEEN ${FIRST_GROUP_FROM} AND ${FIRST_GROUP_TO}`
-    : Prisma.sql`SELECT array_agg(p."referenceNo") FROM (${pool(mode)}) p`;
+/** Everyone in the draw in `mode` now, as their Trip IDs alone, in one array: who they are is all a draw needs. */
+const poolTripIds = (mode: DrawMode) => Prisma.sql`SELECT array_agg(p."referenceNo") FROM (${pool(mode)}) p`;
 
 /** The draw's own lock: one draw at a time, and (2026-11-23) no release or restore while a draw is being made. */
 const DRAW_LOCK = Prisma.sql`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext('affhan-trip-lucky-draw'))`;
@@ -289,7 +273,7 @@ export async function drawPeople(mode: DrawMode): Promise<{ ready: boolean; peop
   return { ready, people };
 }
 
-export type DrawResult = { ok: true; id: string; again: boolean } | { ok: false; reason: "empty" | "empty_first" | "not_ready" };
+export type DrawResult = { ok: true; id: string; again: boolean } | { ok: false; reason: "empty" | "not_ready" };
 
 /**
  * One draw in `mode`, for the press `requestId` (the screen's own id for it): the same press sent again (its answer
@@ -305,21 +289,10 @@ export async function drawOne(mode: DrawMode, requestId: string, by: string): Pr
         const [{ done }] = await tx.$queryRaw<{ done: string | null }[]>`
           SELECT (SELECT "id" FROM "TripDraw" WHERE "requestId" = ${requestId} LIMIT 1) AS "done"`;
         if (done) return { ok: true, id: done, again: true };
-        // The seat this draw will be seen in, the draws so far played as the board plays them with this one after them
-        // (releases wait for this lock, so none comes in between); seats 1 to 3 from the first 1,540 applications.
-        const made = await tx.$queryRaw<{ id: string; number: number; drawnAt: Date; releasedAt: Date | null; status: string }[]>`
-          SELECT d."id", d."number", d."drawnAt", d."releasedAt", a."status"
-          FROM "TripDraw" d JOIN "TripApplication" a ON a."id" = d."applicationId"
-          WHERE d."mode" = ${mode}`;
-        const { seat } = seatOfNextDraw(
-          made.map((r) => ({ id: r.id, number: r.number, drawnAt: iso(r.drawnAt)!, releasedAt: iso(r.releasedAt), removed: removed(r.status) })),
-          new Date().toISOString(),
-        );
-        const first = seatFromFirstGroup(seat);
-        const [{ tripIds }] = await tx.$queryRaw<{ tripIds: string[] | null }[]>`SELECT (${poolTripIds(mode, first)}) AS "tripIds"`;
-        // Everyone this seat is drawn from (unique: one a person), in the list's own order.
+        // Everyone still in the draw (unique: one a person), in the list's own order: every seat is drawn from all of them.
+        const [{ tripIds }] = await tx.$queryRaw<{ tripIds: string[] | null }[]>`SELECT (${poolTripIds(mode)}) AS "tripIds"`;
         const everyone = (tripIds ?? []).sort(compareTripIds);
-        if (!everyone.length) return { ok: false, reason: first ? "empty_first" : "empty" };
+        if (!everyone.length) return { ok: false, reason: "empty" };
         const poolHash = crypto.createHash("sha256").update(everyone.join("\n")).digest("hex");
         const chosen = everyone[crypto.randomInt(everyone.length)];
         const id = crypto.randomUUID();
@@ -344,8 +317,7 @@ export async function drawOne(mode: DrawMode, requestId: string, by: string): Pr
 
 /**
  * Someone drawn can't take part: released, with who and why. Their seat opens, and the next draw fills it first. Under
- * the draw's lock (2026-11-23), so a draw works out the seat it takes (seatOfNextDraw) with nothing changing under it,
- * and seats 1 to 3 are always drawn from their group.
+ * the draw's lock, so no draw is being made while it changes.
  */
 export async function releaseDraw(id: string, by: string, note: string | null): Promise<boolean> {
   const n = await prisma.$transaction(

@@ -118,13 +118,8 @@ export function RegisteredExperience() {
   }, []);
 
   const registered = !!registration;
-  /**
-   * Their ticket is in the draw: registered, and in it by their own answers, as the server tells (inDraw: a valid
-   * passport; Terms clause 3, since 2026-11-27). Otherwise
-   * the page is theirs (the pass, the welcome, what happens next) but the globe is everyone's: no ticket of theirs
-   * flies into it, glows in it or is said to be in it.
-   */
-  const ticketIn = registered && registration?.inDraw === true;
+  /** Their ticket is in the draw: everyone registered is (Terms clause 3, since 2026-11-30). */
+  const ticketIn = registered;
   const still = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // Once the seal is down, the visitor's ticket flies from the pass into the globe. Once a visit;

@@ -36,10 +36,10 @@ export const REGISTERED = {
   /**
    * The draw globe: a drum of tickets, theirs among them (DrawGlobe); never the number of applications. So
    * the title says the rule, not what the globe holds ("One ticket for every applicant" read as a count once
-   * the drum was fixed, 2026-10-28). Every eligible one: an application without a valid passport is not in the draw
-   * (Terms clause 3; the business answer and an employee's link counted only from 2026-11-25 to 2026-11-27), and its
-   * page shows the globe without a ticket of theirs. Since 2026-11-26 every trip page is the countdown (src/proxy.ts),
-   * so none of these words is shown; they predate the draw's fifth place being given (Terms clause 3, 2026-11-27).
+   * the drum was fixed, 2026-10-28). Every eligible one: every valid application, once per mobile number (Terms clause
+   * 3, since 2026-11-30; until then a valid passport was asked, and from 2026-11-25 to 2026-11-27 the business answer
+   * and no employee's link too), so every registered applicant's page shows their ticket in the globe. Since 2026-11-26
+   * every trip page is the countdown (src/proxy.ts), so none of these words is shown.
    */
   globe: {
     eyebrow: "The draw globe",

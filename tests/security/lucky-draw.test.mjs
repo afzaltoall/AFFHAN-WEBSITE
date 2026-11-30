@@ -136,15 +136,14 @@ test("the TV screen never holds a mobile number: the pass and the screen's own r
   assert.doesNotMatch(screen, /phone/i);
 });
 
-test("who is in the draw: a valid passport, not spam or deleted, once per mobile number, not already drawn in this mode", () => {
+test("who is in the draw: everyone who applied, not spam or deleted, once per mobile number, not already drawn in this mode", () => {
   const server = read("src/lib/server/lucky-draw.ts");
   const pool = /const pool = \(mode: DrawMode, drawn = true\) => Prisma\.sql`([\s\S]*?)`;/.exec(server);
   assert.ok(pool, "the pool is one query");
   const q = pool[1];
   assert.match(q, /SELECT DISTINCT ON \(COALESCE\(a\."customerKey", a\."id"\)\)/);
-  assert.match(q, /a\."status" NOT IN \('spam', 'deleted'\)/);
-  assert.match(q, /AND a\."hasPassport" = true\$\{drawn \? notDrawn\(mode\) : Prisma\.empty\}/);
-  assert.doesNotMatch(q, /businessStatus|referralCode|referrerId/, "the business answer and an employee's link no longer matter (2026-11-27)");
+  assert.match(q, /WHERE a\."status" NOT IN \('spam', 'deleted'\)\$\{drawn \? notDrawn\(mode\) : Prisma\.empty\}/);
+  assert.doesNotMatch(q, /hasPassport|businessStatus|referralCode|referrerId/, "no answer keeps anyone out (2026-11-30)");
   const notDrawn = /const notDrawn = \(mode: DrawMode\) => Prisma\.sql`([\s\S]*?)`;/.exec(server);
   assert.ok(notDrawn);
   assert.match(notDrawn[1], /NOT EXISTS \([\s\S]*d\."mode" = \$\{mode\}[\s\S]*b\."customerKey" = a\."customerKey"/);
@@ -153,9 +152,9 @@ test("who is in the draw: a valid passport, not spam or deleted, once per mobile
   assert.equal(server.match(/\(mode, false\)/g).length, 2);
   assert.match(server, /SELECT count\(\*\)::int AS n FROM \(\$\{pool\(mode, false\)\}\) p/);
   assert.match(server, /if \(!isMissingTable\(e\)\) throw e;\s*ready = false;\s*\[cols\] = await prisma\.\$queryRaw<PoolArrays\[\]>\(poolArrays\(mode, false\)\);/);
-  // The draw's own read of it never leaves anyone drawn in.
-  // The Trip IDs a draw chooses from are the pool's, all of it or (seats 1 to 3, 2026-11-23) its first 1,540 only.
-  assert.match(server, /const poolTripIds = \(mode: DrawMode, first = false\) =>\s*first\s*\? Prisma\.sql`SELECT array_agg\(p\."referenceNo"\) FROM \(\$\{pool\(mode\)\}\) p WHERE p\."referenceNo" BETWEEN \$\{FIRST_GROUP_FROM\} AND \$\{FIRST_GROUP_TO\}`\s*: Prisma\.sql`SELECT array_agg\(p\."referenceNo"\) FROM \(\$\{pool\(mode\)\}\) p`;/);
+  // The Trip IDs a draw chooses from are the whole pool's (2026-11-30: no group for any seat).
+  assert.match(server, /const poolTripIds = \(mode: DrawMode\) => Prisma\.sql`SELECT array_agg\(p\."referenceNo"\) FROM \(\$\{pool\(mode\)\}\) p`;/);
+  assert.doesNotMatch(server, /FIRST_GROUP|seatFromFirstGroup|BETWEEN/);
 });
 
 test("a draw: one at a time under the draw's lock, once per press, chosen by the system's cryptographic random numbers", () => {
@@ -232,37 +231,42 @@ test("the trip's Privacy Policy says what the draw's screen shows, and what it n
   const text = JSON.stringify(TRIP_PRIVACY.sections.find((x) => x.n === 12));
   assert.match(text, /The winners, and then a waiting list of reserve applicants, are drawn live, in front of an audience, on a screen\./);
   assert.match(text, /each applicant's name, city and country/);
-  assert.match(text, /Trip IDs, mobile numbers, identity documents and passport answers are never shown on it/);
-  assert.equal(TRIP_PRIVACY.updated, "27 November 2026");
-  // The trip's legal pages' date in the sitemap: moved on 2026-11-27, when the Terms' clause 3 became the passport alone
-  // (sections 3 and 12 said for some hours that not all five are drawn; all five are again).
-  assert.match(fs.readFileSync(new URL("../../src/app/sitemap.ts", import.meta.url), "utf8"), /chinaTripLegal: '2026-11-27'/);
+  assert.match(text, /Each person drawn is then shown with their name, city, country and Trip ID\. Mobile numbers, identity documents and passport answers are never shown on it\./);
+  assert.equal(TRIP_PRIVACY.updated, "30 November 2026");
+  // The trip's legal pages' date in the sitemap: moved on 2026-11-30 (clause 3 became everyone; section 12 the Trip ID
+  // of each person drawn).
+  assert.match(fs.readFileSync(new URL("../../src/app/sitemap.ts", import.meta.url), "utf8"), /chinaTripLegal: '2026-11-30'/);
   assert.match(JSON.stringify(TRIP_PRIVACY.sections.find((x) => x.n === 3)), /The random-selection system is used to randomly select five winners from the eligible applicant pool\./);
 });
 
-// 2026-11-25, the owner, over a filled seat on the TV ("Karthikeyan M / Trichy, India / TRIP-26-00774"): "trip id kaata
-// vendam and trip id display pana vendam". The screen has Trip IDs only to order the wall and find a person on it:
-// nothing on it draws or writes one (the seats, the tickets' stubs, the reveal's details, the pack, the pass, the tag,
-// the board, the words read out).
-test("the TV never shows a Trip ID", () => {
+// 2026-11-25 the owner had every Trip ID taken off the TV ("trip id kaata vendam"); 2026-11-30: "show trip id in the
+// revealing instead of seat number ... same as before ... the lucky draw set on above dont touch ... we keep A ... show
+// the trip id in bottom". So the person drawn shows their Trip ID as the reveal's first detail and in their seat, as
+// until 2026-11-25; the wall's tickets (their stub the AFFHAN A), the pass, the tag and the words read out carry none.
+test("the TV shows the Trip ID of the person drawn, in the reveal and in their seat, and never on the wall's tickets", () => {
   const wall = read("src/components/lucky-draw/wall/DrawWall.tsx");
   // Found by a pattern, never by its line breaks: a checkout can have the file in CRLF.
   const at = wall.search(/return \(\s*<div\s+ref=\{rootRef\}/);
   const jsx = wall.slice(at);
   assert.ok(at > 0 && jsx.length > 1000, "the screen's markup found");
-  assert.doesNotMatch(jsx, /tripId|lw-seat-id/, "no Trip ID in the screen's markup");
+  // (read() strips comments, so the JSX comment between the two lines arrives as "{}")
+  assert.match(jsx, /<p className="lw-seat-meta">\{fromOf\(c\.city, c\.country\)\}<\/p>\s*(?:\{\}\s*)?<p className="lw-seat-id">\{c\.tripId\}<\/p>/, "a filled seat: the Trip ID under the city");
+  assert.equal((jsx.match(/tripId/g) ?? []).length, 1, "and nowhere else in the screen's markup");
   assert.doesNotMatch(wall, /Trip ID \$\{/, "nor in the words read out for a screen reader");
+  const css = fs.readFileSync(new URL("../../src/components/lucky-draw/wall/wall.css", import.meta.url), "utf8");
+  assert.match(css, /grid-template-areas: "\. stub" "name stub" "meta stub" "id stub" "\. stub";/);
+  assert.match(css, /\.lw-seat\[data-filled\] \.lw-seat-id \{\s*grid-area: id;/);
   const faces = read("src/components/lucky-draw/wall/faces.ts");
   const face = faces.slice(faces.indexOf("export function drawFace("), faces.indexOf("export function drawBack("));
   assert.doesNotMatch(face, /e\[0\]/, "a ticket's face never draws its entry's Trip ID");
-  assert.match(face, /bodoniText\(ctx, "A", mid - /, "its stub: the AFFHAN A, where the Trip ID was");
+  assert.match(face, /bodoniText\(ctx, "A", mid - /, "its stub: the AFFHAN A");
   assert.doesNotMatch(faces, /tripId|TRIP-26/, "the pass, the tag, the envelope, the pack: no Trip ID");
   const stage = read("src/components/lucky-draw/wall/stage.ts");
-  assert.doesNotMatch(stage, /drawPlate\([^;]*tripId/, "no detail of the reveal is a Trip ID");
+  assert.match(stage, /if \(ctx\) drawPlate\(ctx, "Trip ID", card\.tripId, "", this\.opts\.fonts\);/, "the reveal's first detail: their Trip ID");
+  assert.equal((stage.match(/drawPlate\([^;]*tripId/g) ?? []).length, 1, "and no other detail");
   assert.doesNotMatch(stage, /drawTag\([^;]*tripId/);
-  assert.match(stage, /drawPlate\(ctx, waiting \? "Waiting list" : "The draw", card\.seat \? seatName\(card\.round, card\.seat\)\.toUpperCase\(\) : "", "", this\.opts\.fonts\)/);
+  assert.match(stage, /\["Trip ID", "TRIP-26-00000", ""\]/, "the plate made ready as the screen opens is a Trip ID's");
   assert.doesNotMatch(read("src/components/lucky-draw/wall/board.ts"), /tripId/);
-  assert.doesNotMatch(read("src/app/globals.css") + fs.readFileSync(new URL("../../src/components/lucky-draw/wall/wall.css", import.meta.url), "utf8"), /lw-seat-id/);
 });
 
 // The same day: the first five are the draw, the rest a waiting list. Someone on the waiting list is never called a
@@ -290,40 +294,34 @@ test("the console has its row, under Free China Trip", () => {
 
 // 2026-11-22, the owner, over a picture of the TV with "8,115 applicants in the draw" boxed: "dont show the number of
 // users in draw". Neither screen says how many are in the draw: not at rest, and not beside a draw just made.
-// 2026-11-23, the owner: seats 1 to 3 of every round from the first 1,540 applications, seats 4 and 5 from everyone,
-// stated in the Terms' clause 3 ("ok do"). The server works out the seat a press fills before choosing anyone, under
-// the draw's lock, which releases and restores now take too; the Terms say exactly what is done; and the TV's light
-// moves only over that group's names for those seats.
-test("seats 1–3 from the first 1,540 applications, seats 4–5 from everyone, exactly as the Terms say", () => {
+// 2026-11-30, the owner: "dont make the 1 to 3 users as 1 to 1500 ... make this is random draw so true only": every seat
+// of every round is drawn from everyone in the draw, as the Terms say, with no group for any seat (seats 1 to 3 had
+// been drawn from the first 1,540 applications since 2026-11-23).
+test("every seat is drawn from everyone in the draw, exactly as the Terms say", () => {
   const server = read("src/lib/server/lucky-draw.ts");
-  const draw = server.slice(server.indexOf("export async function drawOne("), server.indexOf("const DRAW_LOCK") > server.indexOf("export async function drawOne(") ? server.indexOf("const DRAW_LOCK") : server.indexOf("export async function releaseDraw("));
+  const draw = server.slice(server.indexOf("export async function drawOne("), server.indexOf("export async function releaseDraw("));
   const lock = draw.indexOf("await tx.$queryRaw(DRAW_LOCK);");
-  const seat = draw.indexOf("const { seat } = seatOfNextDraw(");
-  const pool = draw.indexOf("${poolTripIds(mode, first)}");
-  assert.ok(lock > 0 && seat > lock && pool > seat, "the lock, then the seat, then the pool of that seat's group");
-  assert.match(draw, /const first = seatFromFirstGroup\(seat\);/);
-  assert.match(draw, /const poolHash = crypto\.createHash\("sha256"\)\.update\(everyone\.join\("\\n"\)\)\.digest\("hex"\);/, "the fingerprint is of the group drawn from");
-  assert.match(server, /p WHERE p\."referenceNo" BETWEEN \$\{FIRST_GROUP_FROM\} AND \$\{FIRST_GROUP_TO\}`/);
+  const pool = draw.indexOf("${poolTripIds(mode)}");
+  const choose = draw.indexOf("crypto.randomInt(everyone.length)");
+  assert.ok(lock > 0 && pool > lock && choose > pool, "the lock, then everyone in the draw, then the choice");
+  assert.doesNotMatch(draw, /seatOfNextDraw|seatFromFirstGroup|FIRST_GROUP/);
+  assert.match(draw, /const poolHash = crypto\.createHash\("sha256"\)\.update\(everyone\.join\("\\n"\)\)\.digest\("hex"\);/, "the fingerprint is of everyone drawn from");
   for (const name of ["releaseDraw", "restoreDraw"]) {
     const fn = server.slice(server.indexOf(`export async function ${name}(`));
     assert.match(fn.slice(0, 600), /await tx\.\$queryRaw\(DRAW_LOCK\);/, `${name} waits for a draw being made`);
   }
   const shared = read("src/lib/lucky-draw-shared.ts");
-  assert.match(shared, /export const FIRST_GROUP_SEATS = 3;/);
-  assert.match(shared, /export const FIRST_GROUP_FROM = "TRIP-26-00001";/);
-  assert.match(shared, /export const FIRST_GROUP_TO = "TRIP-26-01540";/);
-  // What the Terms say is what is done: three from the first 1,540, two from everyone, equal within each.
+  assert.doesNotMatch(shared, /FIRST_GROUP|seatFromFirstGroup|inFirstGroup|seatOfNextDraw|1,540|1540/);
+  // What the Terms say is what is done: all five from everyone, equal in every draw, and no count anywhere.
   const terms = JSON.stringify(TRIP_TERMS.sections.find((x) => x.n === 3));
-  assert.match(terms, /Three of the five places are drawn from the eligible applicants among the first 1,540 applications received \(12 to 29 October 2026\)\. The other two places are drawn from all eligible applicants\./);
-  assert.match(terms, /Within each of these draws, every eligible applicant has an equal chance of being selected\./);
-  assert.doesNotMatch(terms, /Every eligible applicant has an equal opportunity to be selected/);
-  assert.equal(TRIP_TERMS.updated, "27 November 2026");
-  // The TV: for seats 1 to 3 the light moves over the group's names only, swapped in while every ticket is face down.
+  assert.match(terms, /All five places are drawn from everyone entered\. In every draw, every applicant still in the selection has an equal chance of being selected\./);
+  assert.match(terms, /The list of entrants is entered into an automated random-selection system, which selects each winner at random using a secure random number generator\./);
+  assert.doesNotMatch(terms, /1,540|first 1|Three of the five places|randomly shuffled|\d{3,}/, "no group, no count, and no shuffle the system does not do");
+  assert.equal(TRIP_TERMS.updated, "30 November 2026");
   const wall = read("src/components/lucky-draw/wall/DrawWall.tsx");
-  assert.match(wall, /if \(seatFromFirstGroup\(c\.seat\) && pool\) stage\.drawFrom\(wallOf\(pool, board\.cards\)\.entries\.filter\(\(e\) => inFirstGroup\(e\[0\]\)\)\);/);
-  const stage = read("src/components/lucky-draw/wall/stage.ts");
-  assert.match(stage, /private placeNames\(r: Run, i: number\) \{\s*if \(r\.group\) \{/);
-  assert.match(read(`${API}/draw/route.ts`), /if \(drawn\.reason === "empty_first"\)/);
+  assert.doesNotMatch(wall, /drawFrom\(|inFirstGroup|seatFromFirstGroup/, "the light runs over everyone on the wall");
+  assert.doesNotMatch(read("src/components/lucky-draw/wall/stage.ts"), /drawFrom|\bgroup:|r\.group/, "and the wall has no way to swap in a group");
+  assert.doesNotMatch(read(`${API}/draw/route.ts`), /empty_first/);
 });
 
 test("the TV never says how many are in the draw", () => {
@@ -397,47 +395,27 @@ test("the console lists everyone in the draw: the pool itself, for the admin's o
   assert.match(board, /\[content-visibility:auto\]/);
 });
 
-test("an application sent through an employee's link is in the draw like any other, as the Terms now say", () => {
-  // From 2026-11-25 to 2026-11-27 such applications were left out ("referral based users doesnt have to come in lucky
-  // draw"); 2026-11-27, the owner, over Participants' "Valid passport 9349": "make the valid passport persons only come".
+test("everyone who applied is in the draw, whatever they answered and however they applied, as the Terms say", () => {
+  // From 2026-11-10 to 2026-11-30 answers kept people out (a valid passport; from 2026-11-25 to 2026-11-27 also "Yes, I
+  // run a business" and no employee's link); 2026-11-30, the owner: "all the 11196 users on the lucky draw".
   const server = read("src/lib/server/lucky-draw.ts");
-  assert.equal(server.match(/a\."hasPassport" = true/g).length, 1, "one query says who is in the draw");
-  assert.doesNotMatch(server, /"referralCode" IS NULL|"referrerId" IS NULL/);
+  assert.doesNotMatch(server, /hasPassport|businessStatus|"referralCode" IS NULL|"referrerId" IS NULL/);
+  const shared = read("src/lib/lucky-draw-shared.ts");
+  assert.match(shared, /export const DRAW_POOL_RULE = "Everyone who applied, not marked spam or deleted, one chance per mobile number";/);
+  assert.doesNotMatch(shared, /inTheDraw|DRAW_BUSINESS_STATUS|hasPassport/);
   const terms = JSON.stringify(TRIP_TERMS.sections.find((x) => x.n === 3));
-  assert.match(terms, /Applications sent through a link shared by a member of the Affhan team are entered in the same way as any other\./);
-  assert.doesNotMatch(terms, /are not entered into the random selection/);
-  assert.doesNotMatch(JSON.stringify(TRIP_TERMS), /does not change an applicant's chance/);
-  // Their own page is told a yes or no, now by the passport alone; the answers behind it stay on the server.
+  assert.match(terms, /All applications are first checked\. An application found to be invalid, such as spam or a duplicate, is not entered into the random selection\./);
+  assert.match(terms, /Every other application received by the close of applications is entered, whatever its answers, including applications sent through a link shared by a member of the Affhan team\. Each person is entered once: where more than one application was sent with the same mobile number, only the first is entered\./);
+  assert.doesNotMatch(terms, /valid passport|run a business|are not entered into the random selection/);
+  // Their own page: everyone registered has a ticket in the draw; nothing of their answers is asked for it.
   const people = read("src/lib/trip-participants.ts");
-  assert.match(people, /inDraw: inTheDraw\(row\),/);
-  assert.match(read("src/lib/lucky-draw-shared.ts"), /export function inTheDraw\(a: \{ hasPassport: boolean \}\): boolean \{\s*return a\.hasPassport;\s*\}/);
-  const own = people.slice(people.indexOf("function own("), people.indexOf("export async function registrationOf("));
-  const ret = own.slice(own.indexOf("return {"));
-  assert.doesNotMatch(ret, /referralCode:|referrerId:|hasPassport:/, "the answers behind the yes or no stay on the server");
-  assert.doesNotMatch(people, /referralCode|referrerId/, "nothing of a link is read for the applicant's own page");
-  const page = read("src/components/TripRegistered/RegisteredExperience.tsx");
-  assert.match(page, /const ticketIn = registered && registration\?\.inDraw === true;/);
-  // Before applying, nothing says a link is out of the draw any more.
+  assert.doesNotMatch(people, /inDraw|hasPassport|referralCode|referrerId/);
+  assert.match(read("src/components/TripRegistered/RegisteredExperience.tsx"), /const ticketIn = registered;/);
   const gate = read("src/components/TripLegal/ConsentGate.tsx");
+  assert.match(gate, /\{ label: "Lucky draw", value: "Every valid application, once per mobile number", clause: 3 \},/);
   assert.doesNotMatch(gate, /LINK_FACT|viaLink|glanceFor|Not entered in the draw/);
   assert.equal(gate.match(/\{glance\.map\(/g).length, 2, "both of its glance lists");
   assert.doesNotMatch(read("src/components/TripApplication/ApplyExperience.tsx"), /viaLink=\{/);
-});
-
-test("a valid passport is the one rule, as the Terms say, and the summary says it before the questions", () => {
-  // 2026-11-25 the owner asked for "Yes, I run a business" too; 2026-11-27 the passport alone: "make the valid passport
-  // persons only come".
-  const server = read("src/lib/server/lucky-draw.ts");
-  assert.doesNotMatch(server, /businessStatus|DRAW_BUSINESS_STATUS/);
-  const shared = read("src/lib/lucky-draw-shared.ts");
-  assert.doesNotMatch(shared, /DRAW_BUSINESS_STATUS|existing_business/);
-  assert.match(shared, /export const DRAW_POOL_RULE = "Applicants who said they have a valid passport, not marked spam or deleted, one chance per mobile number";/);
-  const terms = JSON.stringify(TRIP_TERMS.sections.find((x) => x.n === 3));
-  assert.ok(terms.includes("To be entered into the random selection, an applicant must have said in their application that they have a valid passport."), "clause 3 states the rule");
-  assert.doesNotMatch(terms, /run a business/);
-  assert.equal(TRIP_TERMS.updated, "27 November 2026");
-  const gate = read("src/components/TripLegal/ConsentGate.tsx");
-  assert.match(gate, /\{ label: "Lucky draw", value: "Applicants with a valid passport", clause: 3 \},/);
 });
 
 // 2026-11-27, the owner: "we already make a lucky draw the person have to come in seat 5 he is already selected and a

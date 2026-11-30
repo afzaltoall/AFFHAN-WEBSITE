@@ -59,9 +59,9 @@ const DOCS = {
 const GLANCE = [
   { label: "Applications", value: `${shortDate(TRIP_FACTS.applicationsOpen)} – ${shortDate(TRIP_FACTS.applicationsClose)} 2026`, clause: 1 },
   { label: "Selection", value: `${TRIP_FACTS.winners} winners, random draw`, clause: 3 },
-  // Who is in the draw (the owner, 2026-11-25: "Yes, show it"), said before anything is typed: clause 3's rule, a valid
-  // passport alone since 2026-11-27.
-  { label: "Lucky draw", value: "Applicants with a valid passport", clause: 3 },
+  // Who is in the draw (the owner, 2026-11-25: "Yes, show it"), said before anything is typed: clause 3's rule,
+  // everyone since 2026-11-30.
+  { label: "Lucky draw", value: "Every valid application, once per mobile number", clause: 3 },
   { label: "Winners announced", value: `${shortDate(TRIP_FACTS.winnersAnnounced)} 2026`, clause: 4 },
   { label: "Trip date", value: "Announced to the winners", clause: 1 },
   { label: "Flights", value: "Economy class only", clause: 7 },

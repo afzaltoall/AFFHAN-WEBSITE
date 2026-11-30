@@ -22,8 +22,6 @@ export interface TripRegistration {
   iso: string | null;
   city: string;
   businessStatus: string;
-  /** In the lucky draw by their own answers (Terms clause 3: a valid passport). Otherwise no ticket of theirs in the draw globe. */
-  inDraw?: boolean;
 }
 
 /**

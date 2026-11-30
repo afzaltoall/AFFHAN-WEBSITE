@@ -1,6 +1,5 @@
 import { prisma } from "@/lib/prisma";
 import { COUNTRIES } from "@/lib/countries";
-import { inTheDraw } from "@/lib/lucky-draw-shared";
 
 /**
  * A participant's own registration for the Free China Business Trip, as its
@@ -26,14 +25,9 @@ export interface OwnRegistration {
   iso: string | null;
   city: string;
   businessStatus: string;
-  /**
-   * In the lucky draw by its own answers (Terms clause 3; a valid passport alone since 2026-11-27, inTheDraw).
-   * Otherwise its page never puts its ticket in the draw.
-   */
-  inDraw: boolean;
 }
 
-const OWN = { referenceNo: true, createdAt: true, fullName: true, country: true, city: true, businessStatus: true, hasPassport: true } as const;
+const OWN = { referenceNo: true, createdAt: true, fullName: true, country: true, city: true, businessStatus: true } as const;
 
 function own(row: {
   referenceNo: string;
@@ -42,7 +36,6 @@ function own(row: {
   country: string;
   city: string;
   businessStatus: string;
-  hasPassport: boolean;
 }): OwnRegistration {
   return {
     referenceNo: row.referenceNo,
@@ -53,7 +46,6 @@ function own(row: {
     iso: isoOf(row.country),
     city: row.city,
     businessStatus: row.businessStatus,
-    inDraw: inTheDraw(row),
   };
 }
 

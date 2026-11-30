@@ -4,14 +4,12 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { Maximize2, Minimize2, Volume2, VolumeX } from "lucide-react";
 import {
   DRAW_SEATS,
-  inFirstGroup,
   inWaitingList,
   nextPlace,
   nextRoundWords,
   placeWords,
   roundFull,
   roundName,
-  seatFromFirstGroup,
   seatMark,
   waitingNo,
   type DrawBoard,
@@ -398,10 +396,7 @@ export function DrawWall({ mode, closes, onFail }: { mode: DrawMode | null; clos
       const words = drawnWords(c);
       const stage = stageRef.current;
       if (running && stage) {
-        // Seats 1 to 3 of every round are drawn from the first 1,540 applications (the owner, 2026-11-23; Terms clause
-        // 3): the light moves over their names only, so it never passes anyone who could not be drawn for that seat.
-        const pool = poolRef.current;
-        if (seatFromFirstGroup(c.seat) && pool) stage.drawFrom(wallOf(pool, board.cards).entries.filter((e) => inFirstGroup(e[0])));
+        // Every seat is drawn from everyone on the wall (2026-11-30), so the light runs over all of them.
         stage.land(stage.ensure([c.tripId, c.name, c.city, c.country]));
         // Their gift and pass made while the names slow, so the stop itself is never held up.
         stage.prepare(c);
@@ -932,7 +927,7 @@ export function DrawWall({ mode, closes, onFail }: { mode: DrawMode | null; clos
             <Ticker side="right" />
           </div>
           {/* The draw's five, then the waiting list's (the owner, 2026-11-25): each seat its name, city and country,
-              never a Trip ID ("trip id kaata vendam"). */}
+              and since 2026-11-30 the Trip ID under them ("show the trip id in bottom"). */}
           <p className="lw-round">{roundName(round)}</p>
           <ol className="lw-seats" aria-label={inWaitingList(round) ? `Waiting list, numbers ${waitingNo(round, 1)} to ${waitingNo(round, DRAW_SEATS)}` : "The draw: the five seats"}>
             {seats.map((id, i) => {
@@ -947,6 +942,9 @@ export function DrawWall({ mode, closes, onFail }: { mode: DrawMode | null; clos
                     <>
                       <SeatName name={c.name} />
                       <p className="lw-seat-meta">{fromOf(c.city, c.country)}</p>
+                      {/* Their Trip ID under the city (the owner, 2026-11-30: "show the trip id in bottom"); the wall's
+                          tickets never carry one. */}
+                      <p className="lw-seat-id">{c.tripId}</p>
                     </>
                   ) : (
                     <>

@@ -91,11 +91,15 @@ const EMAIL = "info@affhan.com";
  * draw, clause 3 changed again on the owner's word: a valid passport is the one rule ("make the valid passport persons
  * only come"), so a team member's link and the business answer no longer matter. The same day the fifth place was
  * said to be given, not drawn, for some hours ("we already make a lucky draw the person have to come in seat 5"),
- * until the owner chose that seat 5 be a real draw like the other four ("3"): all five places are drawn again.
+ * until the owner chose that seat 5 be a real draw like the other four ("3"): all five places are drawn again. On
+ * 2026-11-30, the day before the draw, clause 3 became everyone (the owner: "all the 11196 users on the lucky draw ...
+ * dont make the 1 to 3 users as 1 to 1500 ... make this is random draw so true only and make the terms and conditions
+ * perfection no fake everything is true and dont display the number"): every valid application, one a mobile number,
+ * whatever it answered, all five places from everyone, and how the system picks, said as it is; no count anywhere.
  */
 export const TRIP_TERMS: LegalDoc = {
   heading: ["AFFHAN Free China Business Trip", "Terms & Conditions"],
-  updated: "27 November 2026",
+  updated: "30 November 2026",
   intro: [
     "These Terms & Conditions explain the rules for applying to and participating in the Affhan Free China Business Trip organised by AFFHAN INTERNATIONAL PVT LTD.",
     "By submitting an application, you confirm that you have read, understood, and agreed to these Terms & Conditions.",
@@ -133,13 +137,11 @@ export const TRIP_TERMS: LegalDoc = {
       n: 3,
       title: "How the Five Winners Are Selected",
       blocks: [
-        p("All applications are first checked for eligibility."),
-        p("Only valid and eligible applicants are entered into the final selection pool."),
-        p("To be entered into the random selection, an applicant must have said in their application that they have a valid passport. Applications sent through a link shared by a member of the Affhan team are entered in the same way as any other."),
-        p("Three of the five places are drawn from the eligible applicants among the first 1,540 applications received (12 to 29 October 2026). The other two places are drawn from all eligible applicants."),
-        p("Within each of these draws, every eligible applicant has an equal chance of being selected."),
+        p("All applications are first checked. An application found to be invalid, such as spam or a duplicate, is not entered into the random selection."),
+        p("Every other application received by the close of applications is entered, whatever its answers, including applications sent through a link shared by a member of the Affhan team. Each person is entered once: where more than one application was sent with the same mobile number, only the first is entered."),
+        p("All five places are drawn from everyone entered. In every draw, every applicant still in the selection has an equal chance of being selected."),
         p("The five winners are selected through a digital random-selection process."),
-        p("The final eligible applicant list is entered into an automated random-selection system and randomly shuffled."),
+        p("The list of entrants is entered into an automated random-selection system, which selects each winner at random using a secure random number generator."),
         p("The system does not rank applicants or decide who is better. It randomly selects the five applicants as described above."),
         p("Affhan may also select reserve applicants through the same random-selection process, in the same way."),
         p("A selected applicant becomes a confirmed winner only after completing the required verification."),
@@ -364,11 +366,13 @@ export const TRIP_TERMS: LegalDoc = {
  * winners and then a waiting list, and no Trip ID on the screen, the owner: "trip id kaata vendam"; change it with
  * lib/lucky-draw-shared.ts's DrawPoolEntry and what the wall draws). The section numbers stay: the pages and the
  * consent sheet link to them. On 2026-11-27 sections 3 and 12 said for some hours that not all five winners are drawn
- * (the Terms' clause 3 then gave the fifth place); they say again that all five are.
+ * (the Terms' clause 3 then gave the fifth place); they say again that all five are. On 2026-11-30 section 12 says the
+ * screen shows each person drawn with their Trip ID (the owner: "show trip id in reveal ... show the trip id in
+ * bottom"); the wall's tickets still carry none.
  */
 export const TRIP_PRIVACY: LegalDoc = {
   heading: ["AFFHAN Free China Business Trip", "Privacy Policy"],
-  updated: "27 November 2026",
+  updated: "30 November 2026",
   intro: [
     "AFFHAN INTERNATIONAL PVT LTD respects your privacy and is committed to protecting the personal information you provide when using our website, applying for the Affhan Free China Business Trip, or communicating with us.",
     "This Privacy Policy explains what information we collect, why we collect it, how we use it, when we may share it, and how we protect it.",
@@ -570,7 +574,7 @@ export const TRIP_PRIVACY: LegalDoc = {
       title: "Winner Information",
       blocks: [
         p("If you are selected as a winner, Affhan may publish or communicate limited winner information as part of the official winner announcement."),
-        p("The winners, and then a waiting list of reserve applicants, are drawn live, in front of an audience, on a screen. While each one is drawn, the screen shows everyone in the random-selection pool on a moving wall of tickets: each applicant's name, city and country. Trip IDs, mobile numbers, identity documents and passport answers are never shown on it. The draw may be recorded, and the recording shared through Affhan's official communication channels as part of the winner announcement."),
+        p("The winners, and then a waiting list of reserve applicants, are drawn live, in front of an audience, on a screen. While each one is drawn, the screen shows everyone in the random-selection pool on a moving wall of tickets: each applicant's name, city and country. Each person drawn is then shown with their name, city, country and Trip ID. Mobile numbers, identity documents and passport answers are never shown on it. The draw may be recorded, and the recording shared through Affhan's official communication channels as part of the winner announcement."),
         p("Passport numbers, passport copies, visa documents, private contact information, and other sensitive travel information will not be publicly displayed as part of a standard winner announcement."),
       ],
     },

@@ -57,11 +57,11 @@ test("Lucky draw shows the draw's people, every status, with an audit by the Ter
   const audit = board.slice(board.indexOf("function DrawAudit("), board.indexOf("function ActiveFilter("));
   // The rules, in the order the card takes them out.
   assert.match(audit, /const notSpam = rows\.filter\(\(r\) => r\.status !== "spam"\);/);
-  assert.match(audit, /const passport = notSpam\.filter\(\(r\) => r\.hasPassport\);/);
+  assert.doesNotMatch(audit, /hasPassport/, "since 2026-11-30 the passport is no rule");
   // Since 2026-11-27 (the owner: "make the valid passport persons only come") neither a link nor the business answer
   // is a rule.
   assert.doesNotMatch(audit, /viaLink|businessStatus|DRAW_BUSINESS_STATUS/);
-  assert.match(audit, /repeats: passport\.length - inDraw,/, "one a number: what the draw's own count leaves of the rest");
+  assert.match(audit, /repeats: notSpam\.length - inDraw,/, "one a number: what the draw's own count leaves of the rest");
   assert.match(audit, /fetch\("\/api\/admin\/lucky-draw\/board\/\?mode=live", \{ cache: "no-store" \}\)/);
   assert.match(audit, /board\.toDraw \+ board\.drawn === f\.inDraw/);
   // The export says it of every row.
