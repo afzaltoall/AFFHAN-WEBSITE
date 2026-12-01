@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache";
 import { NextResponse, type NextRequest } from "next/server";
 import { isDrawMode } from "@/lib/lucky-draw-shared";
 import { consoleAdmin } from "@/lib/server/draw-screen";
@@ -20,6 +21,8 @@ export async function DELETE(req: NextRequest) {
   try {
     const cleared = await clearDraws(mode);
     console.info(`[lucky-draw] ${mode} cleared by ${admin.name} (${cleared})`);
+    // The trip's page lists the live winners (free-china-trip/closed/page.tsx): with none, it is the countdown again.
+    if (mode === "live") revalidatePath("/free-china-trip/closed", "page");
     return NextResponse.json({ cleared, board: await drawBoard(mode, true) }, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
     console.error(`lucky draw ${mode} clear:`, e instanceof Error ? e.message : e);

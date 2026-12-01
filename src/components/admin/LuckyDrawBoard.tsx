@@ -597,6 +597,7 @@ export function LuckyDrawBoard({ live, rehearsal, closes }: { live: Board; rehea
             mode === "live"
               ? [
                   `${board.cards.length} live ${board.cards.length === 1 ? "draw goes" : "draws go"}: everyone drawn is back in the draw, and the next live draw starts again from seat 1. For tests before the real draw.`,
+                  "The winners come off the Free China Trip page on the website too.",
                   "The rehearsal is not touched.",
                 ]
               : [`${board.cards.length} rehearsal ${board.cards.length === 1 ? "draw goes" : "draws go"}, so the next rehearsal starts again from seat 1. The live draw is not touched.`]

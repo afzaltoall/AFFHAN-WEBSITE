@@ -49,8 +49,10 @@ test("closed, the door shows every trip page as the countdown, to everyone, befo
 
 test("the countdown page: the clock to the winners and nothing else of the trip, never indexed", () => {
   const page = read("src/app/free-china-trip/closed/page.tsx");
-  assert.match(page, /robots: \{ index: false, follow: true \}/);
-  assert.match(page, /<TripClosedExperience \/>/);
+  assert.match(page, /const robots = \{ index: false, follow: true \};/);
+  assert.equal(page.match(/\brobots,/g).length, 2, "never indexed, the countdown or the winners");
+  // The countdown until the live draw has a winner; the winners from then on (tests/security/trip-winners.test.mjs).
+  assert.match(page, /\{won \? <TripWinnersExperience winners=\{won\} \/> : <TripClosedExperience \/>\}/);
   const ui = read("src/components/TripAccess/TripClosedExperience.tsx");
   // A clock face a unit (the owner: "show like a clock style of ui animative"): the days of the wait, 24 hours, 60
   // minutes, 60 seconds.
@@ -85,10 +87,17 @@ test("a trip page left open turns into the countdown by itself, only once the do
   }
 });
 
-test("the homepage's trip button, once closed, says a press shows the countdown, to everyone", () => {
+test("the homepage's trip button, once closed, says a press shows the countdown, then the winners, to everyone", () => {
   const call = read("src/components/ui/TripCall.tsx");
   const closed = call.indexOf('if (win === "closed") {');
   assert.ok(closed > 0 && closed < call.indexOf("} else if (registered) {"), "closed is decided before a boarding pass");
+  // From 1 December, midnight in India (the countdown's own moment), the winners (2026-12-01).
+  assert.match(call, /const WINNERS_AT = Date\.parse\("2026-12-01T00:00:00\+05:30"\);/);
+  assert.match(read("src/components/CinematicExperience/content.ts"), /target: "2026-12-01T00:00:00\+05:30"/, "the same moment as the countdown's");
+  const announced = call.indexOf('if (win === "closed" && announced) {');
+  assert.ok(announced > 0 && announced < closed, "the winners before the countdown");
+  assert.match(call, /setAnnounced\(Date\.now\(\) >= WINNERS_AT\);/);
+  assert.match(call, /label = <>\{verb\} to see the winners<\/>;\s*status = `Winners announced \$\{dayMonth\(TRIP_FACTS\.winnersAnnounced\)\}`;/);
   assert.match(call, /label = <>\{verb\} to see the countdown<\/>;/);
   assert.match(call, /status = `Applications closed \$\{dayMonth\(TRIP_FACTS\.applicationsClose\)\} · Winners \$\{dayMonth\(TRIP_FACTS\.winnersAnnounced\)\}`;/);
 });

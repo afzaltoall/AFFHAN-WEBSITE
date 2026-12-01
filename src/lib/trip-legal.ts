@@ -371,11 +371,13 @@ export const TRIP_TERMS: LegalDoc = {
  * (the Terms' clause 3 then gave the fifth place); they say again that all five are. On 2026-11-30 section 12 says the
  * screen shows each person drawn with their Trip ID (the owner: "show trip id in reveal ... show the trip id in
  * bottom"); the wall's tickets still carry none. The same day section 12 lost its waiting list of reserve applicants
- * (the owner: "there is no waiting list only 5 winners thats it"): the five winners are drawn.
+ * (the owner: "there is no waiting list only 5 winners thats it"): the five winners are drawn. On 2026-12-01, the
+ * morning of the draw, section 12 says the winners are listed on the trip's page with the same details (the owner: "the
+ * 5 winners are selected now list their names in page now free china trip page"; lib/lucky-draw-shared.ts TripWinner).
  */
 export const TRIP_PRIVACY: LegalDoc = {
   heading: ["AFFHAN Free China Business Trip", "Privacy Policy"],
-  updated: "30 November 2026",
+  updated: "1 December 2026",
   intro: [
     "AFFHAN INTERNATIONAL PVT LTD respects your privacy and is committed to protecting the personal information you provide when using our website, applying for the Affhan Free China Business Trip, or communicating with us.",
     "This Privacy Policy explains what information we collect, why we collect it, how we use it, when we may share it, and how we protect it.",
@@ -578,6 +580,7 @@ export const TRIP_PRIVACY: LegalDoc = {
       blocks: [
         p("If you are selected as a winner, Affhan may publish or communicate limited winner information as part of the official winner announcement."),
         p("The five winners are drawn live, in front of an audience, on a screen. While each one is drawn, the screen shows everyone in the random-selection pool on a moving wall of tickets: each applicant's name, city and country. Each person drawn is then shown with their name, city, country and Trip ID. Mobile numbers, identity documents and passport answers are never shown on it. The draw may be recorded, and the recording shared through Affhan's official communication channels as part of the winner announcement."),
+        p("The winners are also listed on the Free China Business Trip page of Affhan's website, with their name, city, country and Trip ID."),
         p("Passport numbers, passport copies, visa documents, private contact information, and other sensitive travel information will not be publicly displayed as part of a standard winner announcement."),
       ],
     },

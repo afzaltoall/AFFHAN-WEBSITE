@@ -233,10 +233,12 @@ test("the trip's Privacy Policy says what the draw's screen shows, and what it n
   assert.doesNotMatch(text, /waiting list|reserve/i);
   assert.match(text, /each applicant's name, city and country/);
   assert.match(text, /Each person drawn is then shown with their name, city, country and Trip ID\. Mobile numbers, identity documents and passport answers are never shown on it\./);
-  assert.equal(TRIP_PRIVACY.updated, "30 November 2026");
+  // 2026-12-01, the morning of the draw: the winners are listed on the trip's page with the same details.
+  assert.match(text, /The winners are also listed on the Free China Business Trip page of Affhan's website, with their name, city, country and Trip ID\./);
+  assert.equal(TRIP_PRIVACY.updated, "1 December 2026");
   // The trip's legal pages' date in the sitemap: moved on 2026-11-30 (clause 3 became everyone; section 12 the Trip ID
-  // of each person drawn).
-  assert.match(fs.readFileSync(new URL("../../src/app/sitemap.ts", import.meta.url), "utf8"), /chinaTripLegal: '2026-11-30'/);
+  // of each person drawn), and on 2026-12-01 (section 12: the winners listed on the trip's page).
+  assert.match(fs.readFileSync(new URL("../../src/app/sitemap.ts", import.meta.url), "utf8"), /chinaTripLegal: '2026-12-01'/);
   assert.match(JSON.stringify(TRIP_PRIVACY.sections.find((x) => x.n === 3)), /The random-selection system is used to randomly select five winners from the eligible applicant pool\./);
 });
 

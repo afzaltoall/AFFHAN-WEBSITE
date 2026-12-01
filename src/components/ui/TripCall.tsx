@@ -13,6 +13,9 @@ export { useOpenTrip };
 
 const DAY = 86_400_000;
 
+/** When the winners are announced: 1 December 2026, midnight in India (the countdown's own moment, COUNTDOWN.target). */
+const WINNERS_AT = Date.parse("2026-12-01T00:00:00+05:30");
+
 /** "25 November 2026" -> "25 November". */
 const dayMonth = (date: string) => date.split(" ").slice(0, 2).join(" ");
 
@@ -77,10 +80,12 @@ export function TripCall({
   const statusId = useId();
   const [win, setWin] = useState<WindowState>(initialWindow);
   const [now, setNow] = useState<number | null>(null);
+  const [announced, setAnnounced] = useState(() => Date.now() >= WINNERS_AT);
   useEffect(() => {
     const tick = () => {
       setWin(applicationWindow());
       setNow(Date.now());
+      setAnnounced(Date.now() >= WINNERS_AT);
     };
     tick();
     const id = window.setInterval(tick, 60_000);
@@ -153,7 +158,12 @@ export function TripCall({
   let label: ReactNode;
   let status: ReactNode;
   let live = false;
-  if (win === "closed") {
+  if (win === "closed" && announced) {
+    // The winners announced (the owner, 2026-12-01: "list their names in page now free china trip page"): every page of
+    // the trip lists them now (free-china-trip/closed/page.tsx).
+    label = <>{verb} to see the winners</>;
+    status = `Winners announced ${dayMonth(TRIP_FACTS.winnersAnnounced)}`;
+  } else if (win === "closed") {
     // Closed (the owner, 2026-11-25): every page of the trip is the countdown to the winners now (proxy.ts), a boarding
     // pass's too, so the button says what a press shows, to everyone.
     label = <>{verb} to see the countdown</>;

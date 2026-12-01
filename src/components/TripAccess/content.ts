@@ -49,3 +49,22 @@ export const TRIP_CLOSED = {
     { href: TRIP_PRIVACY_HREF, label: "Privacy Policy" },
   ],
 } as const;
+
+/**
+ * The words of the page every trip page shows once the winners are drawn (TripWinnersExperience; the owner, 2026-12-01,
+ * the morning of the draw: "the 5 winners are selected now list their names in page now free china trip page
+ * congratulation to the winners animative perfection"). No count of anyone: who applied is the console's alone.
+ */
+export const TRIP_WINNERS = {
+  eyebrow: "Free China Business Trip",
+  title: "Congratulations",
+  to: "to our winners",
+  /** The day the first of them was drawn, in India (winnersOf). */
+  drawn: (day: string) => `Drawn live on ${day}`,
+  list: "The winners",
+  seat: "Seat",
+  /** A seat whose winner can't take part, not drawn again yet (the Terms, clauses 4, 6 and 13: it may be drawn again). */
+  open: "To be drawn again",
+  /** As the boarding pass's "What happens next" said it (TripRegistered/content.ts). */
+  next: "Each winner will be contacted to confirm their details.",
+} as const;

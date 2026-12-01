@@ -8,6 +8,7 @@ import {
   compareTripIds,
   personName,
   seatDraws,
+  winnersOf,
   type DrawBoard,
   type DrawCardFull,
   type DrawCardPublic,
@@ -15,6 +16,7 @@ import {
   type DrawPerson,
   type DrawPool,
   type DrawPoolEntry,
+  type TripWinners,
 } from "@/lib/lucky-draw-shared";
 
 /**
@@ -201,6 +203,39 @@ export async function drawBoard(mode: DrawMode, full: boolean): Promise<DrawBoar
       }),
     ),
   };
+}
+
+/**
+ * The live draw's winners, for the trip's own page (the owner, 2026-12-01, the morning of the draw: "the 5 winners are
+ * selected now list their names in page now free china trip page"; winnersOf seats them). Only what the TV showed of
+ * each person drawn: Trip ID, name, city and country, never a mobile number or who drew. Rehearsal draws never. Null
+ * while nobody holds a live seat, or before the draw's table is in this database.
+ */
+export async function tripWinners(): Promise<TripWinners | null> {
+  let rows: { id: string; number: number; drawnAt: Date; releasedAt: Date | null; status: string; referenceNo: string; fullName: string; city: string; country: string }[];
+  try {
+    rows = await prisma.$queryRaw`
+      SELECT d."id", d."number", d."drawnAt", d."releasedAt", a."status", a."referenceNo", a."fullName", a."city", a."country"
+      FROM "TripDraw" d JOIN "TripApplication" a ON a."id" = d."applicationId"
+      WHERE d."mode" = 'live'
+      ORDER BY d."number"`;
+  } catch (e) {
+    if (isMissingTable(e)) return null;
+    throw e;
+  }
+  return winnersOf(
+    rows.map((r) => ({
+      id: r.id,
+      number: r.number,
+      drawnAt: iso(r.drawnAt)!,
+      releasedAt: iso(r.releasedAt),
+      removed: removed(r.status),
+      tripId: r.referenceNo,
+      name: r.fullName,
+      city: r.city,
+      country: r.country,
+    })),
+  );
 }
 
 /**

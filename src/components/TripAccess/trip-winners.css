@@ -1,0 +1,502 @@
+/* The winners (TripWinnersExperience): what every trip page shows once the live draw has its winners. The countdown's
+   warm field (trip-closed.css) with two stage lights sweeping and the confetti and fireworks of Celebration.tsx behind
+   everything; over them "Congratulations" written in gold, then the five winners as the TV drew them this morning, each
+   on a ticket of the pass's black lacquer and gold (lucky-draw/wall/wall.css, .lw-seat[data-filled]). Everything comes
+   in from the first paint (CSS), one after another; under reduced motion it is simply there. */
+
+.twn {
+  position: relative;
+  isolation: isolate;
+  min-height: calc(100vh - var(--nav-h, 4rem));
+  min-height: calc(100dvh - var(--nav-h, 4rem));
+  padding: 2.25rem 1rem 3.5rem;
+  /* clip, not hidden: nothing scrolls inside it. */
+  overflow: clip;
+}
+@media (min-width: 768px) {
+  .twn { padding: 3rem 2rem 4.5rem; }
+}
+.twn ::selection {
+  background: var(--cx-gold);
+  color: var(--cx-ink);
+}
+
+/* The ground: gold behind the words, crimson low, bronze from above (the countdown's, warmer at the top). */
+.twn-ground {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  background:
+    radial-gradient(56% 30% at 50% 12%, rgb(214 168 78 / 0.22), transparent 72%),
+    radial-gradient(70% 45% at 50% 100%, rgb(163 22 44 / 0.26), transparent 72%),
+    radial-gradient(60% 34% at 50% 0%, rgb(142 106 38 / 0.18), transparent 70%),
+    var(--cx-ink);
+}
+
+/* Two stage lights from above the corners, sweeping slowly across the room, as at an awards night: a soft cone of gold
+   (a conic gradient, faded down its length), turned by transform alone. Not on a phone: the ink is the ground there. */
+.twn-beam {
+  position: absolute;
+  top: -4rem;
+  width: 70vmin;
+  height: 130vh;
+  background: conic-gradient(from 168deg at 50% 0%, rgb(255 222 150 / 0) 0deg, rgb(255 222 150 / 0.13) 12deg, rgb(255 222 150 / 0) 24deg, rgb(255 222 150 / 0) 360deg);
+  -webkit-mask-image: linear-gradient(180deg, #000, rgb(0 0 0 / 0.5) 45%, transparent 85%);
+  mask-image: linear-gradient(180deg, #000, rgb(0 0 0 / 0.5) 45%, transparent 85%);
+  transform-origin: 50% 0;
+  transform: rotate(var(--from));
+  opacity: 0;
+  animation:
+    twn-fade-in 1.8s ease-out 0.4s forwards,
+    twn-sweep 12s ease-in-out 0.4s infinite alternate;
+}
+.twn-beam-l {
+  left: calc(12% - 35vmin);
+  --from: -26deg;
+  --to: 8deg;
+}
+.twn-beam-r {
+  right: calc(12% - 35vmin);
+  --from: 26deg;
+  --to: -8deg;
+  animation-delay: 0.4s, -6s;
+}
+@keyframes twn-sweep {
+  from { transform: rotate(var(--from)); }
+  to { transform: rotate(var(--to)); }
+}
+@keyframes twn-fade-in {
+  to { opacity: 1; }
+}
+@media (max-width: 767.98px) {
+  .twn-beam { display: none; }
+}
+
+/* The confetti and fireworks (Celebration.tsx): behind the words and the tickets, never over a letter, as the TV's. */
+.twn-sky {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.twn-col {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 52rem;
+  margin: 0 auto;
+  text-align: center;
+}
+
+.twn-eyebrow { margin: 0; }
+
+.twn-title {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 0.75rem 0 0;
+  font-weight: 400;
+  line-height: 1;
+}
+@media (min-width: 768px) {
+  .twn-title { margin-top: 1rem; }
+}
+
+/* "Congratulations": foil gold, light from above, written in from the left as the page opens, and every few seconds a
+   gleam of light running across it. Its gleam is a band of its own over the gold (off the word at both ends of its run,
+   so the run starts again unseen). */
+.twn-congrats {
+  display: block;
+  padding: 0.06em 0.08em 0.12em;
+  font-size: clamp(40px, 12vw, 104px);
+  font-weight: 500;
+  font-variation-settings: "opsz" 24;
+  line-height: 1.02;
+  letter-spacing: 0.004em;
+  background:
+    linear-gradient(105deg, transparent 40%, rgb(255 246 214 / 0.72) 50%, transparent 60%) 100% 0 / 300% 100% no-repeat,
+    linear-gradient(180deg, #fff1c6 0%, #f2d38e 36%, #d6a84e 68%, #a8792d 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  -webkit-mask-image: linear-gradient(90deg, #000 40%, transparent 60%);
+  mask-image: linear-gradient(90deg, #000 40%, transparent 60%);
+  -webkit-mask-size: 260% 100%;
+  mask-size: 260% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: 100% 0;
+  mask-position: 100% 0;
+  animation:
+    twn-write 1.35s cubic-bezier(0.3, 0.7, 0.2, 1) 0.22s forwards,
+    twn-gleam 7s ease-in-out 1.6s infinite;
+}
+@keyframes twn-write {
+  from {
+    -webkit-mask-position: 100% 0;
+    mask-position: 100% 0;
+    transform: translate3d(0, 0.12em, 0);
+  }
+  to {
+    -webkit-mask-position: 0 0;
+    mask-position: 0 0;
+    transform: none;
+  }
+}
+@keyframes twn-gleam {
+  0% { background-position: 100% 0, 0 0; }
+  28% { background-position: 0% 0, 0 0; }
+  100% { background-position: 0% 0, 0 0; }
+}
+
+.twn-to {
+  display: block;
+  margin-top: 0.08em;
+  font-size: clamp(22px, 5.8vw, 40px);
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: 0.01em;
+  color: var(--cx-white);
+}
+
+.twn-drawn {
+  margin: 1rem 0 0;
+  font-size: 13px;
+  letter-spacing: 0.03em;
+  color: var(--cx-mute);
+}
+@media (min-width: 768px) {
+  .twn-drawn { margin-top: 1.25rem; font-size: 14px; }
+}
+
+/* The five winners, one under the other, seat 1 first. */
+.twn-list {
+  display: grid;
+  gap: 14px;
+  width: 100%;
+  max-width: 46rem;
+  margin: 2rem 0 0;
+  padding: 0;
+  list-style: none;
+  perspective: 1200px;
+}
+@media (min-width: 768px) {
+  .twn-list { gap: 16px; margin-top: 2.75rem; }
+}
+
+/* A winner's ticket, the TV's seat ticket at the page's size: the stub with their seat on the left, a notch top and
+   bottom and a perforation at its edge, their name, city and country and Trip ID beside it. Its face is drawn under it
+   (::before, the notches cut by its mask), so the glow round it is never cut. It comes down as a card dealt onto the
+   table, its edge lit as it lands. */
+.twn-ticket {
+  --stub: 74px;
+  --notch: 9px;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: var(--stub) minmax(0, 1fr);
+  align-items: center;
+  min-height: 96px;
+  border-radius: 14px;
+  text-align: left;
+  box-shadow: 0 0 26px rgb(231 194 108 / 0.14), 0 14px 30px rgb(0 0 0 / 0.45);
+  transform-origin: 50% 0;
+  opacity: 0;
+  animation:
+    twn-deal 0.95s cubic-bezier(0.2, 0.75, 0.2, 1) var(--d, 0s) forwards,
+    twn-glow 1.6s ease-out calc(var(--d, 0s) + 0.5s) both;
+}
+@media (min-width: 640px) {
+  .twn-ticket { --stub: 104px; --notch: 11px; min-height: 110px; border-radius: 16px; }
+}
+.twn-ticket::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  border: 1px solid rgb(231 194 108 / 0.85);
+  border-radius: inherit;
+  /* The gold edge runs on round each notch (the first two layers); then the lacquer. */
+  background:
+    radial-gradient(circle at var(--stub) 0, transparent calc(var(--notch) - 0.25px), rgb(231 194 108 / 0.85) calc(var(--notch) + 0.6px), transparent calc(var(--notch) + 1.6px)),
+    radial-gradient(circle at var(--stub) 100%, transparent calc(var(--notch) - 0.25px), rgb(231 194 108 / 0.85) calc(var(--notch) + 0.6px), transparent calc(var(--notch) + 1.6px)),
+    linear-gradient(135deg, rgb(255 214 140 / 0.1), rgb(255 214 140 / 0) 42%),
+    linear-gradient(135deg, #1d160b, #0c0905 45%, #161009);
+  background-origin: border-box;
+  box-shadow:
+    inset 0 0 0 4px #120d07,
+    inset 0 0 0 5px rgb(231 194 108 / 0.45);
+  -webkit-mask:
+    radial-gradient(circle at var(--stub) 0, transparent var(--notch), #000 calc(var(--notch) + 0.5px)) top / 100% 51% no-repeat,
+    radial-gradient(circle at var(--stub) 100%, transparent var(--notch), #000 calc(var(--notch) + 0.5px)) bottom / 100% 51% no-repeat;
+  mask:
+    radial-gradient(circle at var(--stub) 0, transparent var(--notch), #000 calc(var(--notch) + 0.5px)) top / 100% 51% no-repeat,
+    radial-gradient(circle at var(--stub) 100%, transparent var(--notch), #000 calc(var(--notch) + 0.5px)) bottom / 100% 51% no-repeat;
+  animation: twn-land 1.5s cubic-bezier(0.2, 0.8, 0.2, 1) calc(var(--d, 0s) + 0.5s) both;
+}
+/* The perforation between the stub and the rest. */
+.twn-ticket::after {
+  content: "";
+  position: absolute;
+  left: var(--stub);
+  top: calc(var(--notch) + 6px);
+  bottom: calc(var(--notch) + 6px);
+  border-left: 2px dotted rgb(231 194 108 / 0.55);
+  transform: translateX(-1px);
+}
+@keyframes twn-deal {
+  0% { opacity: 0; transform: translate3d(0, 28px, 0) rotateX(-70deg) scale(0.97); }
+  55% { opacity: 1; }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes twn-glow {
+  0% { box-shadow: 0 0 64px rgb(255 214 130 / 0.6), 0 14px 30px rgb(0 0 0 / 0.45); }
+  100% { box-shadow: 0 0 26px rgb(231 194 108 / 0.14), 0 14px 30px rgb(0 0 0 / 0.45); }
+}
+@keyframes twn-land {
+  0% { border-color: #fff0c4; filter: brightness(1.55); }
+  100% { border-color: rgb(231 194 108 / 0.85); filter: none; }
+}
+
+/* A glint of light across the lacquer, under the words (never over a letter), a ticket after another every few
+   seconds, the first as it lands. */
+.twn-sheen {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  -webkit-mask:
+    radial-gradient(circle at var(--stub) 0, transparent var(--notch), #000 calc(var(--notch) + 1px)) top / 100% 51% no-repeat,
+    radial-gradient(circle at var(--stub) 100%, transparent var(--notch), #000 calc(var(--notch) + 1px)) bottom / 100% 51% no-repeat;
+  mask:
+    radial-gradient(circle at var(--stub) 0, transparent var(--notch), #000 calc(var(--notch) + 1px)) top / 100% 51% no-repeat,
+    radial-gradient(circle at var(--stub) 100%, transparent var(--notch), #000 calc(var(--notch) + 1px)) bottom / 100% 51% no-repeat;
+}
+.twn-sheen::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 45%;
+  background: linear-gradient(100deg, transparent, rgb(255 236 190 / 0.1) 35%, rgb(255 244 214 / 0.2) 50%, rgb(255 236 190 / 0.1) 65%, transparent);
+  transform: translateX(-120%);
+  animation: twn-glint 8s ease-in-out calc(var(--d, 0s) + 0.7s) infinite;
+}
+@keyframes twn-glint {
+  0% { transform: translateX(-120%); }
+  16% { transform: translateX(330%); }
+  100% { transform: translateX(330%); }
+}
+
+/* The stub: "Seat" over its number in gold, the number popping in as the ticket lands. */
+.twn-stub {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 3px;
+  margin: 0;
+  padding: 10px 0;
+}
+.twn-stub span {
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.32em;
+  text-indent: 0.32em;
+  text-transform: uppercase;
+  color: rgb(231 194 108 / 0.82);
+}
+.twn-stub b {
+  display: block;
+  font-size: 40px;
+  font-weight: 600;
+  font-variation-settings: "opsz" 11;
+  line-height: 1;
+  background: linear-gradient(180deg, #fff3cf, #e7c26c 55%, #b88b3d);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  animation: twn-pop 0.9s cubic-bezier(0.2, 1.5, 0.35, 1) calc(var(--d, 0s) + 0.5s) both;
+}
+@media (min-width: 640px) {
+  .twn-stub span { font-size: 10.5px; }
+  .twn-stub b { font-size: 52px; }
+}
+@keyframes twn-pop {
+  from { opacity: 0; transform: scale(0.45); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Who: the name in the trip's Bodoni and foil gold, then the city and country and the Trip ID, as the TV's seats. */
+.twn-who {
+  min-width: 0;
+  padding: 14px 18px 14px 20px;
+}
+@media (min-width: 640px) {
+  .twn-who { padding: 18px 32px 18px 34px; }
+}
+.twn-name {
+  margin: 0;
+  font-size: clamp(19px, 5.4vw, 30px);
+  font-weight: 600;
+  font-variation-settings: "opsz" 11;
+  line-height: 1.14;
+  background: linear-gradient(180deg, #fff3cf, #e7c26c);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+/* On a phone the city, then the Trip ID under it, on every ticket alike; from 640px the Trip ID at the ticket's right. */
+.twn-meta {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  margin: 7px 0 0;
+}
+@media (min-width: 640px) {
+  .twn-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 3px 16px;
+  }
+}
+.twn-place {
+  font-size: 14px;
+  line-height: 1.35;
+  color: rgb(244 239 230 / 0.8);
+}
+.twn-id {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: rgb(247 223 163 / 0.74);
+}
+@media (min-width: 640px) {
+  .twn-place { font-size: 15px; }
+  /* Its spacing after the last letter, taken back, so it ends at the ticket's padding. */
+  .twn-id { margin-right: -0.2em; font-size: 12px; }
+}
+
+/* A seat whose winner can't take part, not drawn again yet: its ticket plain, its words quiet. */
+.twn-open {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: rgb(244 239 230 / 0.52);
+}
+.twn-ticket[data-open] {
+  box-shadow: none;
+  animation: twn-deal 0.95s cubic-bezier(0.2, 0.75, 0.2, 1) var(--d, 0s) forwards;
+}
+.twn-ticket[data-open]::before {
+  border-color: rgb(231 194 108 / 0.32);
+  background: linear-gradient(135deg, #14110b, #0b0906);
+  box-shadow: none;
+  animation: none;
+}
+.twn-ticket[data-open]::after { border-left-color: rgb(231 194 108 / 0.25); }
+.twn-ticket[data-open] .twn-sheen { display: none; }
+.twn-ticket[data-open] .twn-stub b { opacity: 0.45; animation: none; }
+
+/* A hairline of gold, then what happens next, the thank-you, and the rules the draw ran under. */
+.twn-rule {
+  display: block;
+  width: min(18rem, 60vw);
+  height: 1px;
+  margin-top: 2.5rem;
+  background: linear-gradient(90deg, transparent, rgb(214 168 78 / 0.55), transparent);
+}
+.twn-next {
+  max-width: 34rem;
+  margin: 1.25rem 0 0;
+  font-size: 15px;
+  line-height: 1.6;
+  color: rgb(244 239 230 / 0.88);
+  text-wrap: balance;
+}
+.twn-closed {
+  max-width: 34rem;
+  margin: 0.4rem 0 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--cx-mute);
+  text-wrap: balance;
+}
+.twn-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 1.75rem;
+  margin-top: 0.75rem;
+}
+.twn-links a {
+  display: inline-block;
+  padding: 0.5rem 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--cx-gold);
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+.twn-links a:hover { color: var(--cx-gold-hi); }
+.twn-links a:focus-visible {
+  outline: 2px solid var(--cx-white);
+  outline-offset: 4px;
+  border-radius: 2px;
+}
+
+/* Coming in: each line rises into place after the one above it, once. */
+.twn-in {
+  opacity: 0;
+  transform: translate3d(0, 14px, 0);
+  animation: twn-rise 0.9s cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0s) forwards;
+}
+@keyframes twn-rise {
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .twn-in,
+  .twn-ticket,
+  .twn-ticket[data-open] {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+  .twn-congrats {
+    animation: none;
+    -webkit-mask: none;
+    mask: none;
+  }
+  .twn-ticket::before,
+  .twn-stub b,
+  .twn-sheen::before {
+    animation: none;
+  }
+  .twn-beam {
+    animation: none;
+    opacity: 1;
+  }
+}

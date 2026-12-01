@@ -198,6 +198,65 @@ export const drawComplete = (board: Pick<DrawBoard, "seats">): boolean => board.
 /** A seat in words, as the TV and the console say it: "Seat 3 of 5". */
 export const seatWords = (seat: number): string => `Seat ${seat} of ${DRAW_SEATS}`;
 
+/**
+ * One winner as the trip's own page lists them (the owner, 2026-12-01, the morning of the draw: "the 5 winners are
+ * selected now list their names in page now free china trip page"): their seat, Trip ID, name, city and country, as the
+ * TV showed each person drawn (Privacy Policy section 12, which says the page lists them). Never a mobile number, an
+ * identity document, a passport answer, or anything of who drew.
+ */
+export interface TripWinner {
+  seat: number;
+  tripId: string;
+  name: string;
+  city: string;
+  country: string;
+}
+
+/** The live draw's winners for the trip's page: the five seats in order, each its winner, or null while open. */
+export interface TripWinners {
+  seats: (TripWinner | null)[];
+  /** The day the first of them was drawn, in India: "1 December 2026". */
+  drawnOn: string;
+}
+
+/** A live draw as the trip's page reads it: the draw, and the words of its application. */
+export interface WinnerDraw {
+  id: string;
+  number: number;
+  /** ISO. */
+  drawnAt: string;
+  /** ISO, or null. */
+  releasedAt: string | null;
+  /** The application marked spam or deleted since: as released. */
+  removed: boolean;
+  tripId: string;
+  name: string;
+  city: string;
+  country: string;
+}
+
+const DAY_IN_INDIA = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" });
+
+/**
+ * The winners as the trip's page lists them: whoever holds each seat now, seated as the console and the TV seat them
+ * (seatDraws), their names and cities set as the TV sets them (personName). A seat whose winner can't take part, not
+ * drawn again yet, is null. Null altogether while nobody holds a seat (no live draw yet, or it was cleared): the page
+ * then shows the countdown.
+ */
+export function winnersOf(draws: readonly WinnerDraw[]): TripWinners | null {
+  const seating = seatDraws(draws);
+  const byId = new Map(draws.map((d) => [d.id, d]));
+  const held = seating.seats.map((id) => (id ? (byId.get(id) ?? null) : null));
+  if (!held.some(Boolean)) return null;
+  const first = Math.min(...held.flatMap((d) => (d ? [Date.parse(d.drawnAt)] : [])));
+  return {
+    seats: held.map((d, i) =>
+      d ? { seat: i + 1, tripId: d.tripId, name: personName(d.name), city: personName(d.city), country: d.country.replace(/\s+/g, " ").trim() } : null,
+    ),
+    drawnOn: DAY_IN_INDIA.format(first),
+  };
+}
+
 /** Small words that stay small inside a name ("Mohamed bin Rashid", "Lucas da Silva"). */
 const PARTICLES = new Set(["bin", "binti", "bint", "van", "von", "der", "de", "da", "di", "du"]);
 /** A word's first letter, and each after an apostrophe, a full stop or a hyphen, as a capital; nothing else touched. */

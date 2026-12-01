@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { consoleAdmin } from "@/lib/server/draw-screen";
 import { drawBoard, drawModeOf, releaseDraw, restoreDraw } from "@/lib/server/lucky-draw";
@@ -34,6 +35,9 @@ export async function POST(req: Request) {
       changed = restored === "restored";
     }
     if (changed) console.info(`[lucky-draw] ${mode} draw ${body.action === "release" ? "released" : "restored"} by ${admin.name}`);
+    // The trip's page lists the live winners (free-china-trip/closed/page.tsx): read again now, not in a minute.
+    // "page": the page's own tag; with trailingSlash its address's tag would be missed (as the sitemap's was).
+    if (changed && mode === "live") revalidatePath("/free-china-trip/closed", "page");
     return NextResponse.json({ changed, board: await drawBoard(mode, true) }, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
     console.error("lucky draw release:", e instanceof Error ? e.message : e);

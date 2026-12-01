@@ -32,7 +32,7 @@ function Frame({ label, width, height, max }: { label: string; width: number; he
           {scale > 0 && (
             <iframe
               src={PAGE}
-              title={`The countdown on a ${label.toLowerCase()}`}
+              title={`The trip's page on a ${label.toLowerCase()}`}
               width={width}
               height={height}
               style={{ display: "block", border: 0, transform: `scale(${scale})`, transformOrigin: "0 0" }}
@@ -46,18 +46,21 @@ function Frame({ label, width, height, max }: { label: string; width: number; he
 
 /**
  * Free China Trip → Countdown: the page every trip page shows once applications close, on a computer and on a phone,
- * as visitors see it, and a way to open it full size. Says plainly when visitors see it.
+ * as visitors see it, and a way to open it full size. Says plainly when visitors see it. Once the live draw has its
+ * winners (2026-12-01) that page lists them in place of the clock (`winners`).
  */
-export function TripCountdownPreview({ closed, closes }: { closed: boolean; closes: string }) {
+export function TripCountdownPreview({ closed, closes, winners }: { closed: boolean; closes: string; winners: boolean }) {
   return (
     <div className="mx-auto w-full max-w-[1400px] px-4 py-6 sm:px-6 lg:py-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-[22px] font-semibold tracking-tight text-[#1d1d1f]">Countdown</h1>
+          <h1 className="text-[22px] font-semibold tracking-tight text-[#1d1d1f]">{winners ? "Winners" : "Countdown"}</h1>
           <p className="mt-1 max-w-[46rem] text-[13px] leading-relaxed text-[#6e6e73]">
-            {closed
-              ? "Applications are closed: every Free China Trip page shows this to everyone now. The Terms and Privacy Policy stay readable."
-              : `Visitors see the trip as it is until 11:59 pm on ${closes}. From 12:00 am every Free China Trip page shows this to everyone, by itself. Until then only an admin can see it.`}
+            {winners
+              ? "The live draw has its winners: every Free China Trip page lists them now, to everyone, as the Lucky draw page seats them. A seat whose winner can't take part says so until it is drawn again. The Terms and Privacy Policy stay readable."
+              : closed
+                ? "Applications are closed: every Free China Trip page shows this to everyone now. The Terms and Privacy Policy stay readable."
+                : `Visitors see the trip as it is until 11:59 pm on ${closes}. From 12:00 am every Free China Trip page shows this to everyone, by itself. Until then only an admin can see it.`}
           </p>
         </div>
         <a
