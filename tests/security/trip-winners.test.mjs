@@ -69,6 +69,10 @@ test("the celebration: nothing under reduced motion, drawn only while seen, sett
   assert.match(sky, /const onVisibility = \(\) => \(document\.hidden \? stop\(\) : run\(\)\);/);
   assert.match(sky, /raf = alive\(\) \? requestAnimationFrame\(frame\) : 0;/);
   assert.match(sky, /next < opening\.length \|\| !lite \|\|/, "on a phone the page rests once the opening has settled");
+  // Fireworks only out at a computer's sides: under 900px every side is behind words (the film's stars went from phones).
+  assert.match(sky, /const fire = \(left: boolean\) => \{\s*if \(W < 900\) return;/);
+  const phone = sky.slice(sky.indexOf("const opening"), sky.indexOf(": [", sky.indexOf("const opening") + 60));
+  assert.doesNotMatch(phone, /fire\(/, "a phone's opening is confetti alone");
   const css = raw("src/components/TripAccess/trip-winners.css");
   assert.match(css, /\.twn-sky \{\s*position: fixed;\s*inset: 0;\s*width: 100%;\s*height: 100%;\s*pointer-events: none;/, "never in the way of a press");
   assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\.twn-in,\s*\.twn-ticket,/);

@@ -44,11 +44,11 @@ function foil(): number {
 
 /**
  * The winners' evening, behind the trip's page (TripWinnersExperience): as "Congratulations" is written, gold foil
- * confetti is thrown up from both lower corners and comes down, turning as it falls and catching the light; fireworks
- * of the TV's colours (gold, champagne, amber) burst high at the sides, their stars trailing, falling and crackling as
- * they go out. On a computer a few flakes go on falling and now and then another firework goes up at a side; on a phone
- * it all settles after the opening (the ink is the ground there, lite.ts). A click or a tap on the page throws a
- * handful of confetti from where it was.
+ * confetti is thrown up from both lower corners and comes down, turning as it falls and catching the light; on a
+ * computer, fireworks of the TV's colours (gold, champagne, amber) burst out at the sides, their stars trailing,
+ * falling and crackling as they go out, and afterwards a few flakes go on falling and now and then another firework goes
+ * up. On a phone, confetti alone, and it all settles after the opening (the ink is the ground there, lite.ts). A click
+ * or a tap on the page throws a handful of confetti from where it was.
  *
  * Behind the words and the tickets, never over a letter, as the TV's confetti and fireworks are (the owner's rule for
  * the draw's reveal). One canvas the size of the window; drawn only while the tab is seen, left clear once nothing is
@@ -133,8 +133,8 @@ export function Celebration() {
     };
 
     const burst = (x: number, y: number, c: number) => {
-      const n = Math.round((lite ? 44 : 72) * rnd(0.85, 1.15));
-      const speed = (lite ? 165 : 190) * S * rnd(0.85, 1.15);
+      const n = Math.round(72 * rnd(0.85, 1.15));
+      const speed = 190 * S * rnd(0.85, 1.15);
       for (let i = 0; i < n; i++) {
         const ang = (i / n) * Math.PI * 2 + rnd(-0.06, 0.06);
         const v = speed * rnd(0.6, 1) * (Math.random() < 0.18 ? 0.5 : 1);
@@ -155,24 +155,19 @@ export function Celebration() {
       flashes.push({ x, y, age: 0, r: 150 * S });
     };
 
-    /** Where a firework may burst: out at the sides on a computer, away from the middle where the words are read; at
-     *  the top on a phone, which has no sides. */
-    const side = (left: boolean) => {
-      if (lite || W < 900) return { x: W * (left ? rnd(0.14, 0.32) : rnd(0.68, 0.86)), top: H * rnd(0.08, 0.2) };
-      return { x: W * (left ? rnd(0.04, 0.15) : rnd(0.85, 0.96)), top: H * rnd(0.18, 0.5) };
-    };
+    /** A firework bursts out at a side of a computer's window, away from the middle where the words are read. Under
+     *  900px there is no side free of words (a phone's are filled by "Congratulations" and the tickets): no fireworks,
+     *  as the film's stars were taken off phones for being behind the words (the owner, 2026-10-13). */
     const fire = (left: boolean) => {
-      const p = side(left);
-      launch(p.x, p.top);
+      if (W < 900) return;
+      launch(W * (left ? rnd(0.04, 0.15) : rnd(0.85, 0.96)), H * rnd(0.18, 0.5));
     };
 
-    // The opening, in seconds from when "Congratulations" is written.
+    // The opening, in seconds from when "Congratulations" is written. On a phone, confetti alone.
     const opening: { at: number; run: () => void }[] = lite
       ? [
           { at: 0, run: () => (cannon(true, 42), cannon(false, 42)) },
-          { at: 0.15, run: () => fire(true) },
-          { at: 0.7, run: () => fire(false) },
-          { at: 1.5, run: () => fire(true) },
+          { at: 1.6, run: () => (cannon(true, 18), cannon(false, 18)) },
         ]
       : [
           { at: 0, run: () => (cannon(true, 80), cannon(false, 80)) },
