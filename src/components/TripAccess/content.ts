@@ -65,6 +65,7 @@ export const TRIP_WINNERS = {
   seat: "Seat",
   /** A seat whose winner can't take part, not drawn again yet (the Terms, clauses 4, 6 and 13: it may be drawn again). */
   open: "To be drawn again",
-  /** As the boarding pass's "What happens next" said it (TripRegistered/content.ts). */
-  next: "Each winner will be contacted to confirm their details.",
+  /** As the boarding pass's "What happens next" said it (TripRegistered/content.ts); one line, so the page fits the
+   *  screen. */
+  next: "Each winner will be contacted to confirm their details. Thank you to everyone who applied.",
 } as const;

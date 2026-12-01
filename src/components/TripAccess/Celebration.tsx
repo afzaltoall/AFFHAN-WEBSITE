@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { isLite } from "@/components/CinematicExperience/lite";
+import { OPENING, flipAt } from "./winners-opening";
 
 /** Foil confetti, each colour [lit, turned away]: golds and champagne, now and then the trip's crimson. */
 const FOIL: readonly (readonly [string, string])[] = [
@@ -26,6 +27,8 @@ const DRAG = 2.4;
 const FALL = 300;
 /** The most flakes at once. */
 const MAX_FLAKES = 360;
+/** Into a ticket's turn, the moment it faces the room: its burst of light. */
+const FACE_UP = 0.42;
 
 type Flake = { x: number; y: number; vx: number; vy: number; w: number; h: number; a: number; va: number; f: number; vf: number; c: number; sw: number; sp: number };
 type Star = { x: number; y: number; px: number; py: number; vx: number; vy: number; age: number; life: number; c: number; r: number; drag: number };
@@ -43,19 +46,21 @@ function foil(): number {
 }
 
 /**
- * The winners' evening, behind the trip's page (TripWinnersExperience): as "Congratulations" is written, gold foil
- * confetti is thrown up from both lower corners and comes down, turning as it falls and catching the light; on a
- * computer, fireworks of the TV's colours (gold, champagne, amber) burst out at the sides, their stars trailing,
- * falling and crackling as they go out, and afterwards a few flakes go on falling and now and then another firework goes
- * up. On a phone, confetti alone, and it all settles after the opening (the ink is the ground there, lite.ts). A click
- * or a tap on the page throws a handful of confetti from where it was.
+ * The winners' evening, behind the trip's page (TripWinnersExperience), on the opening's own clock
+ * (winners-opening.ts): as each ticket turns face up, a burst of gold light behind it, spilling round its edges; once
+ * all five are, the finale: gold foil confetti thrown up from both lower corners, turning as it falls and catching the
+ * light, and on a computer fireworks of the TV's colours (gold, champagne, amber) bursting out at the sides, their stars
+ * trailing, falling and crackling as they go out. Afterwards, on a computer, a few flakes go on falling and now and then
+ * another firework goes up; a phone settles (the ink is the ground there, lite.ts). A click or a tap on the page throws
+ * a handful of confetti from where it was.
  *
  * Behind the words and the tickets, never over a letter, as the TV's confetti and fireworks are (the owner's rule for
  * the draw's reveal). One canvas the size of the window; drawn only while the tab is seen, left clear once nothing is
- * on it. Nothing at all under reduced motion.
+ * on it. Nothing at all under reduced motion. `seats`: which of the five hold a winner (an open seat gets no burst).
  */
-export function Celebration() {
+export function Celebration({ seats }: { seats: boolean[] }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const held = seats.join(",");
 
   useEffect(() => {
     const canvas = ref.current;
@@ -63,6 +68,7 @@ export function Celebration() {
     if (!canvas || !ctx) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const lite = isLite();
+    const filled = held.split(",").map((s) => s === "true");
 
     let W = 0;
     let H = 0;
@@ -116,25 +122,17 @@ export function Celebration() {
       }
     };
 
-    /** A handful of confetti from a point: a click or a tap. */
-    const pop = (x: number, y: number) => {
-      for (let i = 0; i < 26 && flakes.length < MAX_FLAKES; i++) {
+    /** A handful of confetti from a point, upwards. */
+    const pop = (x: number, y: number, n = 26) => {
+      for (let i = 0; i < n && flakes.length < MAX_FLAKES; i++) {
         const up = ((-90 + rnd(-55, 55)) * Math.PI) / 180;
         const speed = rnd(380, 900) * S;
         flakes.push(flake(x, y, Math.cos(up) * speed, Math.sin(up) * speed));
       }
     };
 
-    /** A rocket from the foot of the window, bursting at `top` (its highest point). */
-    const launch = (x: number, top: number) => {
-      const g = 900 * S;
-      const rise = H + 12 - top;
-      rockets.push({ x, y: H + 12, vx: rnd(-14, 14) * S, vy: -Math.sqrt(2 * g * Math.max(rise, 40)), g, top, c: Math.floor(Math.random() * STARS.length) });
-    };
-
-    const burst = (x: number, y: number, c: number) => {
-      const n = Math.round(72 * rnd(0.85, 1.15));
-      const speed = 190 * S * rnd(0.85, 1.15);
+    /** Stars bursting from a point, all round, and a flash: a firework's burst, or the light behind a ticket. */
+    const burst = (x: number, y: number, c: number, n: number, speed: number, life: [number, number]) => {
       for (let i = 0; i < n; i++) {
         const ang = (i / n) * Math.PI * 2 + rnd(-0.06, 0.06);
         const v = speed * rnd(0.6, 1) * (Math.random() < 0.18 ? 0.5 : 1);
@@ -146,7 +144,7 @@ export function Celebration() {
           vx: Math.cos(ang) * v,
           vy: Math.sin(ang) * v,
           age: 0,
-          life: rnd(1.25, 2.1),
+          life: rnd(life[0], life[1]),
           c: Math.random() < 0.7 ? c : Math.floor(Math.random() * STARS.length),
           r: rnd(1.1, 2.1) * Math.max(0.85, S),
           drag: rnd(1.5, 2.1),
@@ -155,42 +153,63 @@ export function Celebration() {
       flashes.push({ x, y, age: 0, r: 150 * S });
     };
 
-    /** A firework bursts out at a side of a computer's window, away from the middle where the words are read. Under
-     *  900px there is no side free of words (a phone's are filled by "Congratulations" and the tickets): no fireworks,
-     *  as the film's stars were taken off phones for being behind the words (the owner, 2026-10-13). */
-    const fire = (left: boolean) => {
-      if (W < 900) return;
-      launch(W * (left ? rnd(0.04, 0.15) : rnd(0.85, 0.96)), H * rnd(0.18, 0.5));
+    /** A rocket from the foot of the window, bursting at `top` (its highest point). */
+    const launch = (x: number, top: number) => {
+      const g = 900 * S;
+      const rise = H + 12 - top;
+      rockets.push({ x, y: H + 12, vx: rnd(-14, 14) * S, vy: -Math.sqrt(2 * g * Math.max(rise, 40)), g, top, c: Math.floor(Math.random() * STARS.length) });
     };
 
-    // The opening, in seconds from when "Congratulations" is written. On a phone, confetti alone.
-    const opening: { at: number; run: () => void }[] = lite
-      ? [
-          { at: 0, run: () => (cannon(true, 42), cannon(false, 42)) },
-          { at: 1.6, run: () => (cannon(true, 18), cannon(false, 18)) },
-        ]
-      : [
-          { at: 0, run: () => (cannon(true, 80), cannon(false, 80)) },
-          { at: 0.1, run: () => fire(true) },
-          { at: 0.42, run: () => fire(false) },
-          { at: 1.15, run: () => fire(true) },
-          { at: 1.5, run: () => fire(false) },
-          { at: 2.3, run: () => (fire(true), fire(false)) },
-          { at: 2.6, run: () => (cannon(true, 26), cannon(false, 26)) },
-        ];
+    /** A firework bursts high beside the words on a computer, away from the middle where they are read. Under 900px
+     *  there is no side free of words: no fireworks, as the film's stars were taken off phones for being behind the
+     *  words (the owner, 2026-10-13). */
+    const fire = (left: boolean) => {
+      if (W < 900) return;
+      launch(W * (left ? rnd(0.04, 0.16) : rnd(0.84, 0.96)), H * rnd(0.1, 0.32));
+    };
+
+    /** Ticket `i` faces the room: light bursts behind it, spilling round its edges, and a little confetti over it. */
+    const faceUp = (i: number) => {
+      const seat = document.querySelectorAll(".twn-seat")[i];
+      if (!seat || !filled[i]) return;
+      const r = seat.getBoundingClientRect();
+      if (r.bottom < 0 || r.top > H) return;
+      const cx = r.left + r.width / 2;
+      const cy = r.top + r.height / 2;
+      burst(cx, cy, 0, lite ? 30 : 44, Math.max(r.width, r.height) * 0.9, [0.6, 1.05]);
+      pop(cx, r.top, lite ? 10 : 16);
+    };
+
+    // The opening, in seconds from the page's first paint (winners-opening.ts): each ticket's light as it faces up,
+    // then the finale.
+    const opening: { at: number; run: () => void }[] = [
+      ...filled.map((_, i) => ({ at: flipAt(i) + FACE_UP, run: () => faceUp(i) })),
+      { at: OPENING.finale, run: () => (cannon(true, lite ? 46 : 80), cannon(false, lite ? 46 : 80)) },
+      { at: OPENING.finale + 0.1, run: () => fire(true) },
+      { at: OPENING.finale + 0.42, run: () => fire(false) },
+      { at: OPENING.finale + 1.15, run: () => fire(true) },
+      { at: OPENING.finale + 1.5, run: () => fire(false) },
+      { at: OPENING.finale + 1.7, run: () => (cannon(true, lite ? 16 : 26), cannon(false, lite ? 16 : 26)) },
+      { at: OPENING.finale + 2.3, run: () => (fire(true), fire(false)) },
+    ].sort((a, b) => a.at - b.at);
     let next = 0;
-    // The page's words rise from its first paint (CSS); the script may come later. Keep in step with them when it is
-    // soon after, and start shortly after the script otherwise (a page opened from inside the site).
+    // The page's CSS runs from its first paint; the script may come later. Keep its clock when that was soon before,
+    // and start the clock now otherwise (a page opened from inside the site, whose CSS starts as it mounts too).
     const fcp = performance.getEntriesByName("first-contentful-paint")[0]?.startTime;
     const since = fcp === undefined ? 0 : (performance.now() - fcp) / 1000;
-    let t = -(since < 3 ? Math.max(0, 0.55 - since) : 0.55);
-    let nextRocket = 4.2;
-    let nextFlake = 1.6;
+    let t = since < 3 ? since : 0;
+    let nextRocket = OPENING.finale + 4.5;
+    let nextFlake = OPENING.finale + 2.5;
 
     const step = (dt: number) => {
       t += dt;
-      while (next < opening.length && t >= opening[next].at) opening[next++].run();
-      if (!lite && t > 3.4) {
+      while (next < opening.length && t >= opening[next].at) {
+        // A moment more than a second gone (a slow start) is let go, but the finale.
+        const late = t - opening[next].at > 1 && opening[next].at < OPENING.finale;
+        if (!late) opening[next].run();
+        next++;
+      }
+      if (!lite && t > OPENING.finale + 2.5) {
         if (t >= nextRocket) {
           fire(Math.random() < 0.5);
           nextRocket = t + rnd(4.5, 8);
@@ -218,7 +237,7 @@ export function Celebration() {
         r.x += r.vx * dt;
         r.y += r.vy * dt;
         if (r.vy >= -30 || r.y <= r.top) {
-          burst(r.x, r.y, r.c);
+          burst(r.x, r.y, r.c, 72, 190 * S * rnd(0.85, 1.15), [1.25, 2.1]);
           rockets.splice(i, 1);
         }
       }
@@ -331,7 +350,7 @@ export function Celebration() {
       document.removeEventListener("visibilitychange", onVisibility);
       document.removeEventListener("click", onClick);
     };
-  }, []);
+  }, [held]);
 
   return <canvas ref={ref} aria-hidden className="twn-sky" />;
 }

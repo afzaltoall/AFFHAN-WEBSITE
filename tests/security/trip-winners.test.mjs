@@ -52,7 +52,7 @@ test("the page: the countdown until the live draw has a winner, the winners from
 
 test("the winners' page shows each winner's seat, name, city, country and Trip ID, and never a count", () => {
   const ui = read("src/components/TripAccess/TripWinnersExperience.tsx");
-  assert.match(ui, /<p className=\{`\$\{DISPLAY\} twn-name`\}>\{w\.name\}<\/p>/);
+  assert.match(ui, /<p className=\{`\$\{DISPLAY\} twn-name`\} data-long=\{w\.name\.length > LONG_NAME \? "" : undefined\}>\s*\{w\.name\}\s*<\/p>/);
   assert.match(ui, /\[w\.city, w\.country\]\.filter\(Boolean\)\.join\(", "\)/);
   assert.match(ui, /<span className="twn-id">\{w\.tripId\}<\/span>/);
   assert.match(ui, /<p className="twn-open">\{TRIP_WINNERS\.open\}<\/p>/, "a seat open says so");
@@ -71,12 +71,39 @@ test("the celebration: nothing under reduced motion, drawn only while seen, sett
   assert.match(sky, /next < opening\.length \|\| !lite \|\|/, "on a phone the page rests once the opening has settled");
   // Fireworks only out at a computer's sides: under 900px every side is behind words (the film's stars went from phones).
   assert.match(sky, /const fire = \(left: boolean\) => \{\s*if \(W < 900\) return;/);
-  const phone = sky.slice(sky.indexOf("const opening"), sky.indexOf(": [", sky.indexOf("const opening") + 60));
-  assert.doesNotMatch(phone, /fire\(/, "a phone's opening is confetti alone");
+  // On the opening's own clock: the light behind each ticket as it turns face up, then the finale.
+  assert.match(sky, /\.\.\.filled\.map\(\(_, i\) => \(\{ at: flipAt\(i\) \+ FACE_UP, run: \(\) => faceUp\(i\) \}\)\),/);
+  assert.match(sky, /\{ at: OPENING\.finale, run: \(\) => \(cannon\(true, lite \? 46 : 80\), cannon\(false, lite \? 46 : 80\)\) \},/);
   const css = raw("src/components/TripAccess/trip-winners.css");
   assert.match(css, /\.twn-sky \{\s*position: fixed;\s*inset: 0;\s*width: 100%;\s*height: 100%;\s*pointer-events: none;/, "never in the way of a press");
-  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\.twn-in,\s*\.twn-ticket,/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\.twn-in,\s*\.twn-seat,\s*\.twn-card \{\s*animation: none;/);
   assert.match(css, /@media \(max-width: 767\.98px\) \{\s*\.twn-beam \{ display: none; \}/, "no stage lights on a phone");
+});
+
+test("the opening: a deck of gold backs, dealt to their seats, turned face up one after another, on one clock", () => {
+  // The owner, over the first version: "ticket maari katuvom straight line opening maari iruku oru animative opening".
+  const clock = read("src/components/TripAccess/winners-opening.ts");
+  assert.match(clock, /deck: 0\.95,\s*deal: 1\.6,\s*dealStep: 0\.12,\s*dealFor: 0\.7,\s*flip: 2\.45,\s*flipStep: 0\.28,\s*flipFor: 0\.8,\s*end: 4\.2,\s*finale: 4\.35,/);
+  const ui = read("src/components/TripAccess/TripWinnersExperience.tsx");
+  assert.match(ui, /\["--deal" as string\]: `\$\{dealAt\(i\)\}s`,\s*\["--flip" as string\]: `\$\{flipAt\(i\)\}s`,/);
+  assert.match(ui, /<div aria-hidden className="twn-back">\s*<span className=\{DISPLAY\}>AFFHAN<\/span>/, "the gold back, as the TV's wall rests");
+  const css = raw("src/components/TripAccess/trip-winners.css");
+  assert.match(css, /twn-arrive 0\.6s cubic-bezier\(0\.2, 0\.8, 0\.2, 1\) var\(--deck, 0s\) both,\s*twn-deal 0\.7s cubic-bezier\(0\.3, 0\.85, 0\.25, 1\) var\(--deal, 0s\) both;/);
+  assert.match(css, /animation: twn-flip 0\.8s cubic-bezier\(0\.3, 0\.7, 0\.2, 1\) var\(--flip, 0s\) both;/);
+  assert.match(css, /\.twn-face,\s*\.twn-back \{\s*-webkit-backface-visibility: hidden;\s*backface-visibility: hidden;/);
+});
+
+test("it fits the screen: everything a share of the screen under the bar; five side by side from 900px", () => {
+  // The owner, over the first version with the fifth winner below the fold: "screen fit erukanum screen vitu veliya
+  // poga koodadhu".
+  const css = raw("src/components/TripAccess/trip-winners.css");
+  assert.match(css, /--a: calc\(100vh - var\(--nav-h, 4rem\)\);\s*--a: calc\(100svh - var\(--nav-h, 4rem\)\);/);
+  assert.match(css, /display: grid;\s*align-content: center;\s*min-height: var\(--a\);/);
+  const wide = css.slice(css.indexOf("@media (min-width: 900px)"));
+  assert.match(wide, /--u: min\(1vw, calc\(var\(--a\) \/ 56\.25\)\);/, "a 16:9 plate in the screen, as the TV's");
+  assert.match(wide, /grid-template-columns: repeat\(5, minmax\(0, 1fr\)\);/);
+  assert.match(wide, /height: calc\(var\(--u\) \* 21\);/);
+  assert.match(css, /@media \(max-width: 899\.98px\) and \(max-height: 700px\) \{/, "a short phone, closer together");
 });
 
 test("the trip's Privacy Policy says the winners are listed on the trip's page, with the same details as the screen", () => {
