@@ -129,7 +129,7 @@ export const PRIVACY_POLICY: LegalDocument = {
     {
       id: "who-sees",
       title: "Who Sees Your Information",
-      description: "Our team, the partners who complete your order, and the services that run the website.",
+      description: "Our team, the partners who complete your order, and the services that run the website and the app.",
       content: [
         { h: "Our team" },
         { p: "Your requests are read by our office team. Our sales team sees what you asked for, and sees your contact details once a salesperson takes your request to reply to you. Supplier applications are seen by our office team." },
@@ -140,7 +140,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         { h: "Services that run the website and the app" },
         {
           list: [
-            "Vercel hosts the website (United States).",
+            "Vercel hosts the website and the service the app connects to (United States).",
             "Neon runs our database (United States).",
             "Amazon Web Services stores our files and product images (Mumbai, India).",
             "Brevo sends our emails.",
@@ -254,7 +254,7 @@ export const PRIVACY_POLICY: LegalDocument = {
     {
       id: "children",
       title: "Children",
-      description: "The website is for businesses.",
+      description: "AFFHAN is for businesses.",
       content: [{ p: "affhan.com and the AFFHAN app are meant for businesses, not for anyone under 18. We do not knowingly collect information from children." }],
     },
     {
@@ -368,8 +368,8 @@ export const TERMS: LegalDocument = {
           list: [
             "use the website or the app for anything unlawful;",
             "send false or misleading requests or applications;",
-            "copy the catalogue, or collect information from the website with automated tools;",
-            "try to get around our security, sign-in limits or checks, or interfere with how the website works; or",
+            "copy the catalogue, or collect information from the website or the app with automated tools;",
+            "try to get around our security, sign-in limits or checks, or interfere with how the website or the app works; or",
             "pretend to be someone else.",
           ],
         },
@@ -379,29 +379,29 @@ export const TERMS: LegalDocument = {
     {
       id: "content",
       title: "Content and Trademarks",
-      description: "Who owns what you see on the website.",
+      description: "Who owns what you see on the website and in the app.",
       content: [
-        { p: "The AFFHAN name and logo, and the website's design and text, belong to AFFHAN. Product names and images belong to their owners and are shown only to illustrate what can be sourced. Please do not copy our content for commercial use without our permission." },
+        { p: "The AFFHAN name and logo, and the design and text of the website and the app, belong to AFFHAN. Product names and images belong to their owners and are shown only to illustrate what can be sourced. Please do not copy our content for commercial use without our permission." },
       ],
     },
     {
       id: "other-services",
       title: "Other Services",
-      description: "Services from other companies that the website uses.",
+      description: "Services from other companies that the website and the app use.",
       content: [{ p: "Some features use other companies' services, such as Google sign-in. Their own terms apply when you use them." }],
     },
     {
       id: "disclaimer",
       title: "Disclaimer",
-      description: "The limits of what the website promises.",
+      description: "The limits of what the website and the app promise.",
       content: [
-        { p: "We work to keep the website accurate, but its information is provided as it is. Product details come from suppliers and may change, and we do not guarantee that the website or the app will always be available or free of errors." },
+        { p: "We work to keep the website and the app accurate, but their information is provided as it is. Product details come from suppliers and may change, and we do not guarantee that the website or the app will always be available or free of errors." },
       ],
     },
     {
       id: "limitations",
       title: "Limitation of Liability",
-      description: "Our responsibility for the use of the website.",
+      description: "Our responsibility for the use of the website and the app.",
       content: [
         { p: "To the extent the law allows, AFFHAN is not liable for any indirect or consequential loss arising from the use of the website or the app. Our responsibility for an order is set out in the quotation or agreement for that order." },
       ],
