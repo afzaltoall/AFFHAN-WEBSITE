@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { BadgeCheck, Check, Loader2, Mail, Phone, Plus, ShieldCheck } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { GoogleG } from "@/components/ui/GoogleG";
@@ -245,6 +246,23 @@ export default function AccountPage() {
           setting a password are different acts, and one Save button for both
           would make the second one look optional. */}
       <PasswordSection hasPassword={user.hasPassword} onChanged={() => void refreshSession()} />
+
+      {/* Its own card, last: the page that deletes the account says first what goes and what stays (the link the app
+          store listing gives too). */}
+      <Card className="mt-6">
+        <div className="flex flex-col gap-3 p-6 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="text-[15px] font-semibold text-slate-900">Delete account</h2>
+            <p className="mt-1 text-[13px] text-slate-500">Delete your account, your saved and viewed products, and your sign-ins.</p>
+          </div>
+          <Link
+            href="/delete-account/"
+            className="inline-flex shrink-0 items-center justify-center rounded-xl px-4 py-2.5 text-sm font-semibold text-red-600 ring-1 ring-red-200 transition-colors hover:bg-red-50"
+          >
+            Delete account
+          </Link>
+        </div>
+      </Card>
 
       <AddPhoneDialog
         open={addPhoneOpen}

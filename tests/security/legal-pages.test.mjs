@@ -53,12 +53,14 @@ test("the trip's documents say how the ID proof is kept and who sees it, and the
 });
 
 test("the website's pages: no template text, a date, and no analytics loaded anywhere", () => {
-  const terms = read("src/app/terms-conditions/page.tsx");
-  const privacy = read("src/app/privacy-policy/page.tsx");
-  assert.doesNotMatch(terms, /provided in our store|non-commercial transitory viewing/);
-  for (const page of [terms, privacy]) assert.match(page, /Last updated \{UPDATED\}/);
-  assert.match(privacy, /We do not use advertising or analytics cookies/);
-  assert.match(privacy, /We do not keep the photo/);
+  // The text is lib/site-legal.ts since 2026-12-03 (the app reads it too); the pages draw it with LegalDocumentPage.
+  const legal = read("src/lib/site-legal.ts");
+  assert.doesNotMatch(legal, /provided in our store|non-commercial transitory viewing/);
+  assert.match(read("src/components/legal/LegalDocumentPage.tsx"), /Last updated \{doc\.updated\}/);
+  assert.match(read("src/app/privacy-policy/page.tsx"), /<LegalDocumentPage doc=\{PRIVACY_POLICY\}/);
+  assert.match(read("src/app/terms-conditions/page.tsx"), /<LegalDocumentPage doc=\{TERMS\}/);
+  assert.match(legal, /We do not use advertising or analytics cookies/);
+  assert.match(legal, /We do not keep the photo/);
   // The policy says none is used: nothing in the site may load one.
   const files = fs.readdirSync(new URL("../../src", import.meta.url), { recursive: true }).filter((f) => /\.(tsx?|jsx?)$/.test(f));
   for (const f of files) {

@@ -1,0 +1,92 @@
+/* The website's Terms and Privacy Policy (components/legal/LegalDocumentPage.tsx). */
+
+/* The title band comes in by CSS, so it is there before the page's scripts and in print: it had waited for
+   framer-motion, invisible until the scripts ran. --legal-from is where each piece rises from. */
+@keyframes legal-rise {
+  from {
+    opacity: 0;
+    transform: translateY(var(--legal-from, 10px));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes legal-line {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+.legal-rise {
+  animation: legal-rise 0.6s ease-out both;
+}
+.legal-line {
+  transform-origin: center;
+  animation: legal-line 0.8s ease-out 0.2s both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .legal-rise,
+  .legal-line {
+    animation: none;
+  }
+}
+
+/* Printed, or saved as a PDF: the document alone, in black on white, every section. The site's bar, the phone's
+   tabs, the WhatsApp button, the contents list and the footer stay off the paper. */
+@media print {
+  body:has(> main[data-legal-doc]) > :not(main) {
+    display: none !important;
+  }
+  main[data-legal-doc] {
+    background: #fff !important;
+    min-height: 0 !important;
+  }
+  main[data-legal-doc] .legal-no-print {
+    display: none !important;
+  }
+  main[data-legal-doc] .legal-rise,
+  main[data-legal-doc] .legal-line {
+    animation: none !important;
+  }
+  main[data-legal-doc] .legal-hero {
+    background: none !important;
+    padding: 0 0 12pt !important;
+    text-align: left !important;
+  }
+  main[data-legal-doc] .legal-hero > div {
+    margin: 0 !important;
+    max-width: none !important;
+  }
+  main[data-legal-doc] .legal-hero h1 {
+    color: #0f172a !important;
+    font-size: 24pt !important;
+  }
+  main[data-legal-doc] .legal-hero p {
+    color: #334155 !important;
+    margin-left: 0 !important;
+  }
+  main[data-legal-doc] > div {
+    padding: 0 !important;
+    max-width: none !important;
+  }
+  main[data-legal-doc] .legal-section {
+    background: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 0 14pt !important;
+  }
+  main[data-legal-doc] .legal-head {
+    margin-bottom: 6pt !important;
+    break-after: avoid;
+  }
+  main[data-legal-doc] .legal-section h2 {
+    color: #0f172a !important;
+  }
+}

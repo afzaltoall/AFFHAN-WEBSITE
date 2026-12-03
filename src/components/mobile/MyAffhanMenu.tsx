@@ -209,6 +209,8 @@ export function MyAffhanSettings() {
         <TitleBar title="Settings" parent="/me/" />
         <Row href="/privacy-policy/" label="Privacy Policy" />
         <Row href="/terms-conditions/" label="Terms & Conditions" />
+        {/* The page that deletes the account says first what goes and what stays (the app store's link too). */}
+        {user && <Row href="/delete-account/" label="Delete account" />}
         {user && (
           <div className="flex justify-center pt-[21.15px]">
             <button

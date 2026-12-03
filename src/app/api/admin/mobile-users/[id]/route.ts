@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/session";
 import { describeStatus } from "@/lib/inquiry-status";
+import { deleteCustomerAccount } from "@/lib/account-deletion";
 
 export const dynamic = "force-dynamic";
 
@@ -155,5 +156,30 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   } catch (error) {
     console.error("Admin mobile user detail error:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
+}
+
+/**
+ * The office deletes a customer's account on their request: the Privacy Policy and /delete-account/ offer an email to
+ * info@affhan.com as well as the buttons (2026-12-03). The same deletion as the customer's own (lib/account-deletion.ts):
+ * the account, its saved and viewed products and its sign-ins go; its quote and shipping requests stay, no longer
+ * linked to an account. Admins only, from the customer's page, asked first in the console's own window.
+ *
+ *   DELETE /api/admin/mobile-users/<id>/   200 { deleted: true }   401   404 { error }   500 { error }
+ */
+export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const admin = await getCurrentUser();
+  if (!admin || admin.role !== "admin") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const { id } = await params;
+  try {
+    const user = await prisma.mobileUser.findUnique({ where: { id }, select: { id: true, email: true } });
+    if (!user) return NextResponse.json({ error: "That account is already deleted." }, { status: 404 });
+    await deleteCustomerAccount(user);
+    return NextResponse.json({ deleted: true });
+  } catch (error) {
+    console.error("admin customer delete failed:", error instanceof Error ? `${error.name}: ${error.message.split("\n")[0]}` : "unknown");
+    return NextResponse.json({ error: "The account was not deleted. Try again." }, { status: 500 });
   }
 }

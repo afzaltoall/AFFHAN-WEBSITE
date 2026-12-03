@@ -282,13 +282,20 @@ The tree is 3 levels: **17 L1 / 140 L2 / 543 L3**. CJ attaches products only to 
   - who sees what: the office team, salespeople once they take a request, a cargo number showing no customer;
   - the providers and where they are: Vercel and Neon in the United States, AWS in Mumbai, Brevo, Cloudflare, Upstash, and Google for sign-in and photo search;
   - the only emails sent: password reset, and the Supplier Centre's codes and decisions.
-- **Change a form, a cookie, a provider or an email, and change the policy and its date:**
-  - each page's `UPDATED`;
+- **Change a form, a cookie, a provider, an email or what the app keeps on the phone, and change the policy and its date:**
+  - the website's two in `lib/site-legal.ts` (`updated`; since 2026-12-03 the text lives there, not in the pages);
   - the trip documents' `updated`;
   - `sitemap.ts`'s `UPDATED.legal` and `UPDATED.chinaTripLegal`.
+- **One text for the website and the app** (2026-12-03, `lib/site-legal.ts`): the pages draw it on the server (`components/legal/LegalDocumentPage.tsx`: every section visible without scripts, and printed whole, the document alone, `legal.css`); the app reads `/api/mobile/legal/<privacy|terms>/` (static, `forApp`) and draws it natively. Blocks marked `only: "web"` (the Free China Trip and its cookie) are left out of the app's copy. The registered office is written as the company writes it (`LEGAL_ADDRESS`: No. 69/46, Appavoo Tower, West Madha Church Road…); `lib/brand.ts` keeps the Google listing's spelling for the listing's markup. `tests/security/site-legal.test.mjs`.
 - **The trip's Privacy Policy section 1 lists only what the application asks** (the owner: "nama ena vanguroma adha matu dhan podurom ... business details nama vangala"). That is name, mobile, country, city, whether you run a business, whether you have a valid passport, the agreement, and the ID document and link code (link visits only). Winners' travel and reimbursement details are listed as asked later.
 - It has **no Technical Information list** ("technical information remove panu"). Section 11 says in one sentence that the Cloudflare check and the per-connection limit use the connection's address.
 - Section numbers stay as they are: the pages, the consent sheet's pass rows (`passRows`, sections 1, 2, 5, 8, 9, 16) and CLAUDE.md link to them. `tests/security/legal-pages.test.mjs` holds these rules.
+
+## Deleting an account (2026-12-03)
+
+- **Customers delete their own account** (Google Play asks for it in the app and on the web, and the Privacy Policy had promised it with no way to do it): in the app (My AFFHAN → Settings → Delete account), on `/delete-account/` (public: the steps, what goes and what stays, and the button for whoever is signed in; the store listing links to it), and from `/account/` and the phone layout's Settings. All of them are `POST /api/account/delete/` (the app's Bearer or the website's cookie; `{"confirm":"DELETE"}`; a cookie request only from this site, by `Sec-Fetch-Site`/`Origin`).
+- **What goes** (`lib/account-deletion.ts`, one transaction): the MobileUser row, and by cascade its sessions on every device, saved and viewed products, account-change trail and old app inquiries; its `PASSWORD_RESET` codes and `customer:` lockout rows. **What stays**, by the schema's SetNull: its quote requests, freight requests and trip applications, no longer linked to an account (email info@affhan.com to have them deleted too). A Supplier Centre account on the same address is separate and stays.
+- **The office deletes one on an emailed request**: the console's customer page (`/admin/users/<id>/`) has Delete account, asked in the console's own window (`DELETE /api/admin/mobile-users/<id>/`, admins only, the same deletion). `tests/security/account-deletion.test.mjs`.
 
 ## What works — don't touch unless asked
 

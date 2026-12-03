@@ -2,6 +2,7 @@
 
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Globe,
@@ -12,8 +13,11 @@ import {
   MessageSquareText,
   Phone,
   Smartphone,
+  Trash2,
 } from "lucide-react";
 import { readableProvider } from "@/components/admin/CustomerList";
+import { ConfirmDelete } from "@/components/admin/ConfirmDelete";
+import { newSupplierTheme } from "@/components/admin/new-suppliers-shared";
 import { getCdnUrl } from "@/lib/cdn";
 import { GoogleG } from "@/components/ui/GoogleG";
 
@@ -99,6 +103,9 @@ export default function CustomerDetailPage({ params }: { params: Promise<{ id: s
   const { id } = use(params);
   const [user, setUser] = useState<Detail | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Delete account, on the customer's own request by email (the Privacy Policy and /delete-account/ offer it).
+  const [asking, setAsking] = useState(false);
+  const router = useRouter();
 
   useEffect(() => {
     void (async () => {
@@ -232,7 +239,43 @@ export default function CustomerDetailPage({ params }: { params: Promise<{ id: s
             <Fact label="Products viewed" value={String(user.viewCount)} />
             <Fact label="Last active" value={user.lastLoginAt ? dt(user.lastLoginAt) : "Never"} />
           </div>
+
+          {/* For a customer who asks by email; customers delete their own in the app or on /delete-account/. */}
+          <button
+            type="button"
+            onClick={() => setAsking(true)}
+            className="flex items-center justify-center gap-2 rounded-2xl bg-white px-4 py-3 text-[13px] font-semibold text-red-600 shadow-sm ring-1 ring-black/[0.04] transition-colors hover:bg-red-50"
+          >
+            <Trash2 size={14} aria-hidden="true" /> Delete account
+          </button>
         </aside>
+
+        {asking && (
+          <ConfirmDelete
+            title="Delete this customer's account?"
+            lines={[
+              "The account, its saved and viewed products, and its sign-ins on every device are deleted for good.",
+              "Its quote requests and shipping requests stay in the console, no longer linked to an account.",
+            ]}
+            names={[user.email ? `${user.name} · ${user.email}` : user.name]}
+            t={newSupplierTheme(false)}
+            confirmLabel="Delete account"
+            onCancel={() => setAsking(false)}
+            onConfirm={async () => {
+              try {
+                const res = await fetch(`/api/admin/mobile-users/${id}/`, { method: "DELETE" });
+                if (!res.ok) {
+                  const json = (await res.json().catch(() => ({}))) as { error?: string };
+                  return json.error ?? "The account was not deleted. Try again.";
+                }
+                router.replace("/admin/users/");
+                return null;
+              } catch {
+                return "Could not reach the server. Try again.";
+              }
+            }}
+          />
+        )}
 
         <main className="flex min-w-0 flex-1 flex-col gap-4">
           {/* Both of these are short — often a single line — so they sit side by

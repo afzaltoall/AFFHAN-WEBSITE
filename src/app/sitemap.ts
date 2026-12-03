@@ -59,7 +59,8 @@ const UPDATED = {
   careerRoles: '2026-09-17',
   products: '2026-09-15',
   rankings: '2026-09-15',
-  legal: '2026-11-08',
+  /** The website's and the app's Terms & Conditions and Privacy Policy (lib/site-legal.ts). */
+  legal: '2026-12-03',
 } as const;
 
 /**
