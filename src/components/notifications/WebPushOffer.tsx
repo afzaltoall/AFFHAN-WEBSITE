@@ -83,7 +83,8 @@ export function WebPushOffer({ variant }: { variant: "receipt" | "account" }) {
         variant === "receipt" ? "mt-4" : "shadow-sm"
       }`}
     >
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#336888]/10 text-[#336888]">
+      {/* Not on a phone's width: there, the words need its room, or they ran to three lines beside the button. */}
+      <span className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#336888]/10 text-[#336888] sm:flex">
         <Icon size={17} aria-hidden="true" />
       </span>
       <p className="min-w-0 flex-1 text-[13.5px] leading-snug text-slate-600" aria-live="polite">
