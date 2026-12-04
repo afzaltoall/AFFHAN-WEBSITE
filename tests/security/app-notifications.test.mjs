@@ -112,9 +112,50 @@ test("the Privacy Policy says what notifications collect, who delivers them, wha
     .join("\n");
   assert.match(text, /Notifications in the app/);
   assert.match(text, /Firebase Cloud Messaging/);
-  assert.match(text, /never advertising or promotions/);
   assert.match(text, /A phone's notification address: until you sign out of the app on it, turn its notifications off, or delete your account\./);
-  assert.match(text, /your phones' notification addresses/);
+  assert.match(text, /your phones' notification addresses, and the record of product suggestions sent to you/);
+  // Product suggestions (2026-12-04): what they use, how often, what they show, and how to turn them off alone.
+  assert.match(text, /at most once every two days: one from the categories of the products you have opened, saved or asked about/);
+  assert.match(text, /never a price/);
+  assert.match(text, /What you type in the search box is not used: it stays on your phone\./);
+  assert.match(text, /turn off product suggestions on their own \(in the app, Settings, then Product suggestions\)/);
+  assert.match(text, /A record of the product suggestions sent to you: 180 days/);
+  assert.match(text, /We do not show other companies' advertising, and we do not sell your information\./);
+  assert.doesNotMatch(text, /never advertising or promotions/, "the promise the suggestions would break is gone with them");
   assert.equal(PRIVACY_POLICY.updated, "4 December 2026");
   assert.match(raw("src/app/sitemap.ts"), /legal: '2026-12-04'/);
+});
+
+test("product suggestions: the cron's own door and time, the catalogue's own filters, a record before each send", async () => {
+  const route = read("src/app/api/cron/product-news/route.ts");
+  assert.match(route, /const refused = refuseUnlessCron\(request\);\s*if \(refused\) return refused;/);
+  assert.match(route, /export const maxDuration = 300;/);
+  const cron = JSON.parse(raw("vercel.json")).crons.find((c) => c.path === "/api/cron/product-news/");
+  assert.equal(cron?.schedule, "30 13 * * *", "once a day, 19:00 in India");
+
+  const news = read("src/lib/server/product-news.ts");
+  // As the catalogue shows them: no blocked category, no blocked name, no blocked product, a picture.
+  assert.match(news, /blockedCategoryIdSet\(categories\)/);
+  assert.match(news, /blockedProductIdList\(\)/);
+  assert.match(news, /p\."isBlockedName" = false/);
+  assert.match(news, /p\."imageUrl" IS NOT NULL AND p\."imageUrl" <> ''/);
+  // Never one they opened, saved, asked about or were sent.
+  assert.match(news, /const exclude = \[\.\.\.new Set\(\[\.\.\.signals\.map\(\(s\) => s\.productId\), \.\.\.sent\.map\(\(s\) => s\.productId\), \.\.\.blockedProducts\]\)\]/);
+  // Recorded first, only by the run that finds none within the gap; given back when nothing reached a phone.
+  assert.match(news, /WHERE NOT EXISTS \(\s*SELECT 1 FROM "ProductNotice" WHERE "userId" = \$\{userId\} AND "sentAt" > now\(\) - make_interval\(hours => \$\{gap\}::int\)/);
+  assert.match(news, /DELETE FROM "ProductNotice" WHERE "id" = \$\{claim\}/);
+  assert.match(news, /channel: ANDROID_PRODUCTS_CHANNEL/);
+  assert.match(news, /if \(!dryRun && !fcmConfigured\(\)\) return report;/);
+  // Only the products: nothing the customer typed reaches it (searches stay on the phone).
+  assert.doesNotMatch(news, /search/i);
+  for (const call of news.match(/console\.\w+\([\s\S]*?\);/g) ?? []) {
+    assert.doesNotMatch(call, /userId|pick\.name|\.name\b|token/, call);
+  }
+
+  const notice = model("ProductNotice");
+  assert.match(notice, /user\s+MobileUser\s+@relation\(fields: \[userId\], references: \[id\], onDelete: Cascade\)/);
+  const sql = raw("prisma/migrations/20261204130000_product_notices/migration.sql");
+  assert.match(sql, /CREATE TABLE "ProductNotice"/);
+  assert.match(sql, /REFERENCES "MobileUser"\("id"\) ON DELETE CASCADE/);
+  assert.doesNotMatch(sql, /\bDROP\b|ALTER TABLE "(Inquiry|MobileUser|MobileSession|Product)"|^\s*(DELETE|UPDATE|TRUNCATE)\b/m);
 });

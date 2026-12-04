@@ -29,6 +29,8 @@ const WAIT_MS = 8_000;
 
 /** The app's notification channel ("Your requests"), its small icon and its colour: android/app/src/main in the app. */
 export const ANDROID_CHANNEL = "requests";
+/** The product suggestions' own channel ("Products for you"), which a customer can turn off alone (MainActivity). */
+export const ANDROID_PRODUCTS_CHANNEL = "products";
 export const ANDROID_ICON = "ic_stat_affhan";
 export const ANDROID_COLOR = "#176579";
 
@@ -103,6 +105,14 @@ export interface PushMessage {
    * was off is given only the latest.
    */
   tag: string;
+  /** The Android channel: the requests' unless said (product suggestions have their own). */
+  channel?: string;
+  /** A picture shown with it (https), as a product suggestion carries its product's. */
+  image?: string;
+  /** HIGH for a request's news; NORMAL for a suggestion, which can wait for the phone's next wake. */
+  priority?: "HIGH" | "NORMAL";
+  /** How long FCM keeps it for a phone that is off: two weeks unless said. */
+  ttl?: string;
 }
 
 /** sent; gone: the phone's token no longer works (the app uninstalled, or its data cleared), so forget it; failed. */
@@ -117,13 +127,13 @@ export async function sendPush(token: string, message: PushMessage): Promise<Pus
   const payload = JSON.stringify({
     message: {
       token,
-      notification: { title: message.title, body: message.body },
+      notification: { title: message.title, body: message.body, ...(message.image ? { image: message.image } : {}) },
       data: message.data,
       android: {
-        priority: "HIGH",
+        priority: message.priority ?? "HIGH",
         collapse_key: message.tag,
-        ttl: KEEP_FOR,
-        notification: { channel_id: ANDROID_CHANNEL, tag: message.tag, icon: ANDROID_ICON, color: ANDROID_COLOR },
+        ttl: message.ttl ?? KEEP_FOR,
+        notification: { channel_id: message.channel ?? ANDROID_CHANNEL, tag: message.tag, icon: ANDROID_ICON, color: ANDROID_COLOR },
       },
     },
   });

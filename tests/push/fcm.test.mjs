@@ -133,3 +133,25 @@ test("a key pasted as base64 works as the file itself does", async () => {
   assert.equal(fcmConfigured(), true);
   process.env.FCM_SERVICE_ACCOUNT = kept;
 });
+
+test("a product suggestion: its picture, its own channel, normal priority, a day to arrive", async () => {
+  const { sendPush } = await import("@/lib/server/fcm");
+  answer = () => ({ status: 200, body: {} });
+  assert.equal(
+    await sendPush("phone-token-product-0123456789-abcdefgh", {
+      title: "Picked for you in Casual Shoes",
+      body: "Breathable leather loafers",
+      image: "https://d1.cloudfront.example/fit-in/720x720/p.jpg",
+      data: { kind: "product", productId: "42" },
+      tag: "product",
+      channel: "products",
+      priority: "NORMAL",
+      ttl: "86400s",
+    }),
+    "sent",
+  );
+  const m = seen.sends.at(-1).body.message;
+  assert.deepEqual(m.notification, { title: "Picked for you in Casual Shoes", body: "Breathable leather loafers", image: "https://d1.cloudfront.example/fit-in/720x720/p.jpg" });
+  assert.deepEqual(m.data, { kind: "product", productId: "42" });
+  assert.deepEqual(m.android, { priority: "NORMAL", collapse_key: "product", ttl: "86400s", notification: { channel_id: "products", tag: "product", icon: "ic_stat_affhan", color: "#176579" } });
+});

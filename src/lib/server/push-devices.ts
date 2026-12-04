@@ -33,7 +33,7 @@ export function readPushPlatform(value: unknown): PushPlatform | null {
 /** Whether an error is the push tables not being there yet: the migration not applied to this database. */
 export function pushTablesMissing(error: unknown): boolean {
   const text = error instanceof Error ? `${error.message} ${(error as { code?: unknown }).code ?? ""}` : String(error);
-  return /relation "(AppPushDevice|InquiryNotice)" does not exist|42P01/.test(text);
+  return /relation "(AppPushDevice|InquiryNotice|ProductNotice)" does not exist|42P01/.test(text);
 }
 
 /**

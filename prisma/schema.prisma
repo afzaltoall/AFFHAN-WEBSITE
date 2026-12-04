@@ -733,6 +733,8 @@ model MobileUser {
   changes      AccountChange[]
   // The phones signed up for the app's notifications (AppPushDevice).
   pushDevices  AppPushDevice[]
+  // The product suggestions sent to those phones (ProductNotice).
+  productNotices ProductNotice[]
 
   // email and phone are @unique, so each already has an index; the separate
   // @@index([email]) and @@index([phone]) duplicated them (security audit
@@ -815,6 +817,22 @@ model InquiryNotice {
   inquiry   Inquiry  @relation(fields: [inquiryId], references: [id], onDelete: Cascade)
   toldKey   String
   toldAt    DateTime @default(now())
+}
+
+/// A product suggestion sent to a customer's phones (lib/server/product-news.ts; the owner, 2026-12-04: "products ...
+/// in notifications ... related categories and products"): which product, when, and whether it was matched to them or
+/// a popular one. It keeps them to one every two or three days and never the same product twice; kept 180 days, and
+/// gone with the account (Cascade). productId is not a key: a product can leave the catalogue, and its record stays
+/// until it is pruned. Plain SQL, as AppPushDevice.
+model ProductNotice {
+  id        String     @id @default(uuid())
+  userId    String
+  user      MobileUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productId Int
+  matched   Boolean
+  sentAt    DateTime   @default(now())
+
+  @@index([userId, sentAt(sort: Desc)])
 }
 
 // Inquiries raised from the mobile app.
