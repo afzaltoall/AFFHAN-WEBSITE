@@ -106,7 +106,7 @@ test("the browser and the email tell only requests sent from the owner's evening
   assert.match(news, /const browsers = widely && webPushConfigured\(\) \? await browsersOrNone\(now\.userId\) : \[\];/);
   assert.match(news, /const email = widely && now\.user\?\.email && canSendEmail\(\)\.ok \? now\.user\.email : null;/);
   assert.match(news, /const tokens = fcmConfigured\(\) \? await pushTokensOf\(now\.userId\) : \[\];/);
-  assert.match(news, /if \(!phonesSent && !browsersSent && !emailed\) await giveBackTold\(inquiryId, news\.key, before\);/, "told once something reached them");
+  assert.match(news, /if \(!phonesSent && !browsersSent && !emailed && !queued\) await giveBackTold\(inquiryId, news\.key, before\);/, "told once something reached them, or waits in the customer's email");
   assert.match(news, /if \(goneBrowsers\.length\) await forgetEndpoints\(goneBrowsers\);/);
   assert.match(read("src/lib/inquiry-news-rules.ts"), /export const EMAIL_AND_BROWSER_FROM = Date\.parse\("2026-12-04T20:00:00\+05:30"\);/);
   // The email goes through the one door, which never mails an address that bounced or complained.

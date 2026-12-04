@@ -67,13 +67,25 @@ test("every change to what a customer reads is told, after the response, with ti
   assert.match(read("src/lib/inquiry-checked.ts"), /scheduleInquiryNews\(moved\);/, "every Handled that moves Received to Checked");
   const one = read("src/app/api/admin/inquiry/[id]/route.ts");
   assert.match(one, /scheduleInquiryNews\(\[updated\.id\]\);/, "the console's popup");
-  // The settle (12 s) and the sends run inside the request's after(): each route that can start one has room for it.
+  // The settle (12 s), the email's minute and the sends run inside the request's after(): each route that can start one
+  // has room for them.
   for (const route of ["src/app/api/admin/inquiry/[id]/route.ts", "src/app/api/admin/inquiry/route.ts", "src/app/api/employee/leads/status/route.ts"]) {
-    assert.match(read(route), /export const maxDuration = 60;/, route);
+    assert.match(read(route), /export const maxDuration = 90;/, route);
   }
   const news = read("src/lib/inquiry-news.ts");
   assert.match(news, /after\(async \(\) =>/);
   assert.match(news, /setTimeout\(resolve, INQUIRY_NEWS_SETTLE_MS\)/);
+  // One email for a customer's updates (the owner: "orae email mothama"): queued, then sent by the run of the latest
+  // change, a minute after it, the whole queue taken in one step so no update is emailed twice.
+  assert.match(news, /const queued = email \? await queueEmail\(customer, inquiryId, news\.key\) : false;/);
+  assert.match(news, /email && !queued\s*\? sendEmail\(/, "alone at once only where Upstash can't hold it");
+  assert.match(news, /setTimeout\(resolve, Math\.max\(0, quietFrom \+ INQUIRY_EMAIL_QUIET_MS - Date\.now\(\)\)\)/);
+  assert.match(news, /if \(last <= quietFrom\) break;/, "sent only once the customer's requests have been left alone the minute");
+  assert.match(news, /if \(last \+ INQUIRY_EMAIL_QUIET_MS > since \+ LAST_WAIT_MS\) return;/, "out of time, the later change's run sends");
+  assert.match(news, /const LAST_WAIT_MS = 80_000;/, "inside the routes' 90 s, with room to send");
+  assert.match(news, /upstash\.rename\(mailQueue\(userId\), taking\)/, "taken in one step");
+  assert.match(news, /if \(!news \|\| !told \|\| news\.key !== queued\.get\(row\.id\)\) continue;/, "only what still stands");
+  assert.match(news, /updates\.length === 1 \? inquiryUpdateEmail\(\{ name, \.\.\.updates\[0\] \}\) : inquiryUpdatesEmail\(\{ name, updates \}\)/);
   assert.match(
     news,
     /if \(!ids\.length \|\| !\(fcmConfigured\(\) \|\| webPushConfigured\(\) \|\| brevoConfigured\(\)\)\) return;/,

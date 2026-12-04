@@ -1,10 +1,19 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { brevoConfigured } from "@/lib/brevo";
 import { canSendEmail, sendEmail } from "@/lib/email";
-import { inquiryUpdateEmail } from "@/lib/email-templates";
-import { INQUIRY_NEWS_SETTLE_MS, emailAndBrowserFor, inquiryNewsOf, inquiryNewsWords, isNewsTo } from "@/lib/inquiry-news-rules";
+import { inquiryUpdateEmail, inquiryUpdatesEmail } from "@/lib/email-templates";
+import {
+  INQUIRY_EMAIL_QUIET_MS,
+  INQUIRY_NEWS_SETTLE_MS,
+  emailAndBrowserFor,
+  inquiryNewsOf,
+  inquiryNewsWords,
+  isNewsTo,
+} from "@/lib/inquiry-news-rules";
+import { upstash } from "@/lib/rate-limit";
 import { fcmConfigured, sendPush } from "@/lib/server/fcm";
 import { forgetPushTokens, pushTablesMissing, pushTokensOf } from "@/lib/server/push-devices";
 import { sendWebPush, webPushConfigured, type BrowserSubscription } from "@/lib/server/web-push";
@@ -18,11 +27,15 @@ const REQUESTS_PATH = "/account/inquiries/";
  * notifications"; that evening "Both", and "elaru work aganum"): Checked, Confirmed, Closed with its reason, or the
  * team's own words, in the words My Inquiries shows (lib/inquiry-news-rules.ts).
  *
- * Three ways, all at once:
+ * Three ways:
  *   - the app, on every phone signed in to the account (lib/server/push-devices.ts, Firebase), for any request;
  *   - the browser, on every browser the customer signed up on the website (lib/server/web-push-subscriptions.ts);
- *   - an email to the account's address (lib/email-templates.ts, inquiryUpdateEmail), which reaches everyone, an
- *     iPhone or a browser that said no included.
+ *   - an email to the account's address (lib/email-templates.ts), which reaches everyone, an iPhone or a browser that
+ *     said no included. The phones and browsers hear each request on its own; the email waits until the team has left
+ *     the customer's requests alone for INQUIRY_EMAIL_QUIET_MS and tells every update since in one email (the owner:
+ *     ten requests marked Checked had sent ten emails). The updates wait in Upstash (inquiry-mail:<userId>), and the
+ *     run of the customer's latest change takes them, in one step, and sends: inquiryUpdateEmail for one,
+ *     inquiryUpdatesEmail for more. Where Upstash can't hold one, it goes alone at once, as it did before.
  * The browser and the email only for a request sent since EMAIL_AND_BROWSER_FROM: the owner's "only requests sent
  * from now on". A tap on either notification opens the request's page.
  *
@@ -45,21 +58,39 @@ export function scheduleInquiryNews(inquiryIds: readonly string[]): void {
   try {
     after(async () => {
       await new Promise((resolve) => setTimeout(resolve, INQUIRY_NEWS_SETTLE_MS));
+      const customers = new Set<string>();
       for (const id of ids) {
         try {
-          await tellCustomer(id, since);
+          const customer = await tellCustomer(id, since);
+          if (customer) customers.add(customer);
         } catch (error) {
           if (pushTablesMissing(error)) return;
           console.error("inquiry news failed:", error instanceof Error ? error.name : "unknown");
         }
       }
+      // The email: every customer here with updates waiting, once the team has left their requests alone for the
+      // minute (emailWhenQuiet). Every run with a queue to see to waits, so a change that tells nothing itself (back
+      // to New) still lets the earlier updates go.
+      const waiting: string[] = [];
+      for (const customer of customers) if (await hasQueue(customer)) waiting.push(customer);
+      await Promise.all(
+        waiting.map((customer) =>
+          emailWhenQuiet(customer, since).catch((error) =>
+            console.error("inquiry email failed:", error instanceof Error ? error.name : "unknown"),
+          ),
+        ),
+      );
     });
   } catch {
     // Outside a request (a script, a test), where after() has nowhere to run: nothing is sent.
   }
 }
 
-async function tellCustomer(inquiryId: string, since: number): Promise<void> {
+/**
+ * Tell the phones and browsers about one request, and put its email in the customer's queue (or send it alone, where
+ * Upstash can't hold it). Returns the request's customer, whatever it told, so the run can see to their email.
+ */
+async function tellCustomer(inquiryId: string, since: number): Promise<string | null> {
   const now = await prisma.inquiry.findUnique({
     where: { id: inquiryId },
     select: {
@@ -73,32 +104,38 @@ async function tellCustomer(inquiryId: string, since: number): Promise<void> {
       user: { select: { email: true, name: true, firstName: true, accountStatus: true } },
     },
   });
-  // Gone, from nobody's account, or set aside as spam or deleted: nobody to tell.
-  if (!now?.userId || now.status === "spam" || now.status === "deleted") return;
+  // Gone, or from nobody's account: nobody to tell.
+  if (!now?.userId) return null;
+  const customer = now.userId;
+  // Set aside as spam or deleted: nothing to tell about it.
+  if (now.status === "spam" || now.status === "deleted") return customer;
   // Changed again since this was scheduled: the later change's run sends, once it has stood.
-  if (now.statusUpdatedAt && now.statusUpdatedAt.getTime() > since) return;
+  if (now.statusUpdatedAt && now.statusUpdatedAt.getTime() > since) return customer;
 
   const news = inquiryNewsOf(now);
   const told = inquiryNewsWords(now);
-  if (!news || !told) return;
+  if (!news || !told) return customer;
   const before = await lastTold(inquiryId);
-  if (!isNewsTo(before, news)) return;
+  if (!isNewsTo(before, news)) return customer;
 
   // The app's phones for any request; the browser and the inbox for one sent from EMAIL_AND_BROWSER_FROM on.
   const widely = emailAndBrowserFor(now.createdAt) && now.user?.accountStatus === "ACTIVE";
   const tokens = fcmConfigured() ? await pushTokensOf(now.userId) : [];
   const browsers = widely && webPushConfigured() ? await browsersOrNone(now.userId) : [];
   const email = widely && now.user?.email && canSendEmail().ok ? now.user.email : null;
-  if (!tokens.length && !browsers.length && !email) return;
-  if (!(await claimTold(inquiryId, news.key))) return;
+  if (!tokens.length && !browsers.length && !email) return customer;
+  if (!(await claimTold(inquiryId, news.key))) return customer;
 
+  // The email waits in the customer's queue for the minute's other updates (emailQueued sends them as one); alone, at
+  // once, only where Upstash can't hold it.
+  const queued = email ? await queueEmail(customer, inquiryId, news.key) : false;
   const tag = `inquiry-${inquiryId}`;
   const [phones, tabs, mailed] = await Promise.all([
     Promise.all(
       tokens.map((token) => sendPush(token, { title: news.title, body: news.body, data: { kind: "inquiry", inquiryId, userId: now.userId! }, tag })),
     ),
     Promise.all(browsers.map((browser) => sendWebPush(browser, { title: news.title, body: news.body, url: REQUESTS_PATH, tag }))),
-    email
+    email && !queued
       ? sendEmail({
           to: email,
           ...inquiryUpdateEmail({
@@ -120,11 +157,115 @@ async function tellCustomer(inquiryId: string, since: number): Promise<void> {
   const phonesSent = phones.filter((o) => o === "sent").length;
   const browsersSent = tabs.filter((o) => o === "sent").length;
   const emailed = mailed?.ok === true;
-  if (!phonesSent && !browsersSent && !emailed) await giveBackTold(inquiryId, news.key, before);
-  const emailWord = email ? (emailed ? "emailed" : `not emailed (${mailed && !mailed.ok ? mailed.reason : "unknown"})`) : "no email";
+  // Waiting in the queue counts as on its way: the customer's email will carry it.
+  if (!phonesSent && !browsersSent && !emailed && !queued) await giveBackTold(inquiryId, news.key, before);
+  const emailWord = email
+    ? queued
+      ? "email queued"
+      : emailed
+        ? "emailed"
+        : `not emailed (${mailed && !mailed.ok ? mailed.reason : "unknown"})`
+    : "no email";
   const goneCount = goneTokens.length + goneBrowsers.length;
   console.info(
     `inquiry news: request ${inquiryId}, ${told.status}: ${phonesSent} of ${tokens.length} phone(s), ${browsersSent} of ${browsers.length} browser(s), ${emailWord}${goneCount ? `, ${goneCount} gone` : ""}`,
+  );
+  return customer;
+}
+
+/** A customer's updates waiting for their email: the request's id, and the news key it was told with. */
+const mailQueue = (userId: string) => `inquiry-mail:${userId}`;
+/** How long Upstash may take before it is treated as down, as the limits and the supplier's emails treat it. */
+const WAIT_MS = 1_500;
+/** A queue nobody took (a run cut short) is dropped after a day. */
+const QUEUE_KEEP_S = 24 * 60 * 60;
+const within = <T,>(work: Promise<T>): Promise<T | null> =>
+  Promise.race([work, new Promise<null>((resolve) => setTimeout(() => resolve(null), WAIT_MS))]).catch(() => null);
+
+/** Put a request's update in its customer's queue: false where Upstash can't take it (the email then goes alone). */
+async function queueEmail(userId: string, inquiryId: string, key: string): Promise<boolean> {
+  if (!upstash) return false;
+  // HSET answers how many fields are new: 0 when this request was already waiting (its newer news replaces it).
+  const added = await within(upstash.hset(mailQueue(userId), { [inquiryId]: { key } }));
+  if (added === null) return false;
+  await within(upstash.expire(mailQueue(userId), QUEUE_KEEP_S));
+  return true;
+}
+
+async function hasQueue(userId: string): Promise<boolean> {
+  if (!upstash) return false;
+  return (await within(upstash.exists(mailQueue(userId)))) === 1;
+}
+
+/**
+ * Take the customer's whole queue in one step, so that two runs never email the same update: renamed away first
+ * (RENAME is atomic, and an update queued after it starts a queue of its own), then read and dropped.
+ */
+async function takeQueue(userId: string): Promise<Map<string, string>> {
+  const taken = new Map<string, string>();
+  if (!upstash) return taken;
+  const taking = `${mailQueue(userId)}:taking:${randomUUID()}`;
+  // Answers an error, so null here, when there is no queue: nothing waits.
+  if ((await within(upstash.rename(mailQueue(userId), taking))) !== "OK") return taken;
+  const items = await within(upstash.hgetall<Record<string, { key?: unknown }>>(taking));
+  await within(upstash.del(taking));
+  for (const [inquiryId, item] of Object.entries(items ?? {})) {
+    if (item && typeof item.key === "string") taken.set(inquiryId, item.key);
+  }
+  return taken;
+}
+
+/** How long after its change a run may still be waiting for the minute: inside its route's maxDuration (90 s), with room to send. */
+const LAST_WAIT_MS = 80_000;
+
+/**
+ * Once the team has left a customer's requests alone for INQUIRY_EMAIL_QUIET_MS: one email with every update waiting,
+ * each as My Inquiries now says it, in the order the customer sent them. Changed again meanwhile, the run waits for the
+ * minute after that change too, while it has time (the later change's run waits as well: whichever takes the queue
+ * first sends it, and the other finds it gone). Out of time, it leaves the queue to the later run. An update whose
+ * request has changed again since (back to New, set aside, or told something newer, which its own run queued) is left
+ * out.
+ */
+async function emailWhenQuiet(userId: string, since: number): Promise<void> {
+  let quietFrom = since;
+  for (;;) {
+    await new Promise((resolve) => setTimeout(resolve, Math.max(0, quietFrom + INQUIRY_EMAIL_QUIET_MS - Date.now())));
+    const latest = await prisma.inquiry.aggregate({ where: { userId }, _max: { statusUpdatedAt: true } });
+    const last = latest._max.statusUpdatedAt?.getTime() ?? 0;
+    if (last <= quietFrom) break;
+    if (last + INQUIRY_EMAIL_QUIET_MS > since + LAST_WAIT_MS) return;
+    quietFrom = last;
+  }
+  const queued = await takeQueue(userId);
+  if (!queued.size) return;
+  const rows = await prisma.inquiry.findMany({
+    where: { id: { in: [...queued.keys()] }, userId },
+    orderBy: { createdAt: "asc" },
+    select: {
+      id: true,
+      status: true,
+      customerStatus: true,
+      statusNote: true,
+      productName: true,
+      user: { select: { email: true, name: true, firstName: true, accountStatus: true } },
+    },
+  });
+  const updates: { productName: string; status: string; words: string; label: string }[] = [];
+  for (const row of rows) {
+    if (row.status === "spam" || row.status === "deleted") continue;
+    const news = inquiryNewsOf(row);
+    const told = inquiryNewsWords(row);
+    if (!news || !told || news.key !== queued.get(row.id)) continue;
+    updates.push({ productName: row.productName, ...told });
+  }
+  const user = rows[0]?.user;
+  const email = user?.accountStatus === "ACTIVE" ? user.email : null;
+  if (!updates.length || !email || !canSendEmail().ok) return;
+  const name = user?.firstName?.trim() || user?.name || "";
+  const message = updates.length === 1 ? inquiryUpdateEmail({ name, ...updates[0] }) : inquiryUpdatesEmail({ name, updates });
+  const mailed = await sendEmail({ to: email, ...message });
+  console.info(
+    `inquiry news: one email for ${updates.length} request(s): ${mailed.ok ? "emailed" : `not emailed (${mailed.reason})`}`,
   );
 }
 

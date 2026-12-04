@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   EMAIL_AND_BROWSER_FROM,
+  INQUIRY_EMAIL_QUIET_MS,
   INQUIRY_NEWS_SETTLE_MS,
   NEWS_BODY_MAX,
   NEWS_TITLE_MAX,
@@ -70,6 +71,11 @@ test("long names and notes are cut to fit a notification, with an ellipsis", () 
 
 test("a change stands as long as the supplier's decision emails wait", () => {
   assert.equal(INQUIRY_NEWS_SETTLE_MS, 12_000);
+});
+
+test('the email waits a minute after the team\'s last change to the customer\'s requests (the owner: "1 minute")', () => {
+  assert.equal(INQUIRY_EMAIL_QUIET_MS, 60_000);
+  assert.ok(INQUIRY_EMAIL_QUIET_MS > INQUIRY_NEWS_SETTLE_MS, "the phones are told first, each request on its own");
 });
 
 test('the email and the browser: only requests sent from the evening the owner chose ("Only requests sent from now on")', () => {

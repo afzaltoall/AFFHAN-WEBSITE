@@ -7,8 +7,9 @@ import { ASSIGN_GONE } from "@/lib/lead-pool-rules";
 import { getCurrentUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
-// Handled tells signed-in customers' phones Checked after the response, once it has stood 12 s (lib/inquiry-news.ts).
-export const maxDuration = 60;
+// Handled tells signed-in customers' phones Checked after the response, once it has stood 12 s, and their email a
+// minute after the team's last change to them (lib/inquiry-news.ts).
+export const maxDuration = 90;
 
 async function requireAdmin() {
   const admin = await getCurrentUser();

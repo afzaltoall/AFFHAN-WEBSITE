@@ -18,6 +18,14 @@ import { describeStatus } from "./inquiry-status";
 export const INQUIRY_NEWS_SETTLE_MS = 12_000;
 
 /**
+ * The email waits until the team has left the customer's requests alone this long, then tells every update since in
+ * one email (the owner, 2026-12-04: ten requests marked Checked had sent ten emails; "orae email mothama", and "1
+ * minute", and only the requests that changed). The phones and browsers are still told each request on its own, after
+ * INQUIRY_NEWS_SETTLE_MS. Each change starts the minute again, so a run of presses is one email about where they ended.
+ */
+export const INQUIRY_EMAIL_QUIET_MS = 60_000;
+
+/**
  * The email and the browser's notification go with the app's from this moment (the owner, the evening of 2026-12-04:
  * "Both" channels, and "Only requests sent from now on"): a request sent before it is never written about by email or
  * to a browser, and its customer is never asked. The app's notifications, live since that morning, tell every request.

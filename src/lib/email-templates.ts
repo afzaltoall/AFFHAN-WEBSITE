@@ -1,6 +1,7 @@
 import { OTP_TTL_MS } from "@/lib/mobile-otp";
 import { OFFICES } from "@/lib/brand";
 import type { EmailMessage } from "@/lib/email";
+import { describeStatus } from "@/lib/inquiry-status";
 
 // ---------------------------------------------------------------------------
 // What our transactional emails say.
@@ -276,6 +277,57 @@ export function inquiryUpdateEmail(update: {
       { kind: "signoff", text: `${BRAND} Sourcing Team` },
     ],
     `You received this email because you sent a request on affhan.com. ${ASK}`
+  );
+}
+
+/**
+ * Several of a customer's requests updated together, in one email (the owner, 2026-12-04: ten requests marked Checked
+ * had sent ten emails; "orae email mothama", only the requests that changed). lib/inquiry-news.ts sends it once the
+ * team has left the customer's requests alone for a minute; a single update is inquiryUpdateEmail, as before. Each
+ * request is a box of its own, as the single email's: the product and its status, and the words My Inquiries shows
+ * wherever they say more than the status (the team's own words, a reason for closing). When every request says the
+ * same plain thing (all Checked, or all Confirmed), the email says it once, above them.
+ */
+export function inquiryUpdatesEmail(update: {
+  /** The account's name; the greeting takes its first word. */
+  name: string;
+  /** In the order the customer sent them. */
+  updates: { productName: string; status: string; words: string; label: string }[];
+}): Omit<EmailMessage, "to"> {
+  const firstName = update.name.trim().split(/\s+/)[0] ?? "";
+  const statuses = new Set(update.updates.map((u) => u.status));
+  const only = statuses.size === 1 ? update.updates[0]?.status : undefined;
+  // All the same plain news (My Inquiries' own message, nothing of the team's added): said once, and each box only
+  // names the product and its status.
+  const plain =
+    (only === "CHECKED" || only === "CONFIRMED") &&
+    update.updates.every((u) => u.words.trim() === describeStatus(only, null).message);
+  const by =
+    plain && only === "CHECKED"
+      ? { subject: `We've checked your ${BRAND} requests`, heading: "We've checked your requests", lead: "Our team has checked these requests and will call you." }
+      : plain && only === "CONFIRMED"
+        ? { subject: `Your ${BRAND} requests are confirmed`, heading: "Your requests are confirmed", lead: "Our team will be in touch about the next steps." }
+        : { subject: `Updates on your ${BRAND} requests`, heading: "Updates on your requests", lead: "Here is where these requests stand now." };
+  const boxes: Block[] = update.updates.map((u) => {
+    const rows: [string, string][] = [
+      ["Product", u.productName.replace(/\s+/g, " ").trim() || "Your request"],
+      ["Status", u.status === "CUSTOM" ? "Update" : u.label],
+    ];
+    if (!plain) rows.push(["Message", u.words.trim()]);
+    return { kind: "details", rows };
+  });
+
+  return render(
+    by.subject,
+    [
+      { kind: "heading", text: by.heading },
+      { kind: "para", text: `Hi ${firstName || "there"},` },
+      { kind: "para", text: by.lead },
+      ...boxes,
+      { kind: "para", text: `See your requests: ${SITE}/account/inquiries/` },
+      { kind: "signoff", text: `${BRAND} Sourcing Team` },
+    ],
+    `You received this email because you sent requests on affhan.com. ${ASK}`
   );
 }
 

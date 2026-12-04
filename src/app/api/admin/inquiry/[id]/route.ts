@@ -8,8 +8,9 @@ import { describeStatus, isMobileInquiryStatus } from "@/lib/inquiry-status";
 import { scheduleInquiryNews } from "@/lib/inquiry-news";
 
 export const dynamic = "force-dynamic";
-// The customer's phones are told after the response, once the change has stood 12 s (lib/inquiry-news.ts).
-export const maxDuration = 60;
+// The customer's phones are told after the response, once the change has stood 12 s, and their email a minute after
+// the team's last change to them (lib/inquiry-news.ts).
+export const maxDuration = 90;
 
 async function requireAdmin() {
   const admin = await getCurrentUser();
