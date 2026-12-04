@@ -1,0 +1,120 @@
+// The app's notifications (2026-12-04, the owner: "we do the notifications"): a phone is signed up only by the app's
+// own sign-in, for the account in use, and lives and ends with that sign-in; every change to what a customer reads
+// is told once it has stood; nothing is logged that could identify a phone or say what it was told; and the Privacy
+// Policy says all of it. Rules and the sender have their own tests (npm run test:push).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+
+/** A source file's code, its comments taken out. */
+const read = (p) =>
+  fs
+    .readFileSync(new URL(`../../${p}`, import.meta.url), "utf8")
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/^\s*\/\/.*$/gm, "");
+const raw = (p) => fs.readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
+
+const schema = raw("prisma/schema.prisma");
+const model = (name) => schema.match(new RegExp(`^model ${name} \\{([\\s\\S]*?)^\\}`, "m"))?.[1] ?? "";
+
+test("the route: the app's Bearer sign-in only, the session's own account, a token that looks like one, a limit", () => {
+  const route = read("src/app/api/mobile/push/route.ts");
+  assert.match(route, /export async function POST\(/);
+  assert.match(route, /export async function DELETE\(/);
+  assert.doesNotMatch(route, /export async function (GET|PUT|PATCH)\(/);
+  assert.match(route, /const session = await mobileSessionOf\(request\)/);
+  assert.match(route, /!session \|\| !session\.bearer/, "the website's cookie never signs a phone up");
+  assert.match(route, /checkPushDeviceRateLimit\(session\.user\.id\)/);
+  assert.match(route, /readPushToken\(read\.body\?\.token\)/);
+  assert.match(route, /sessionId: read\.sessionId, userId: read\.userId/, "the account and sign-in are the session's, never the body's");
+  assert.match(route, /forgetPushDevice\(\{ token, userId: read\.userId \}\)/, "a phone can only take itself off its own account");
+  assert.doesNotMatch(route, /console\.\w+\([^)]*token/i, "a token is never logged");
+});
+
+test("mobileSessionOf says which sign-in, and whether it came as the app's Bearer token", () => {
+  const auth = read("src/lib/mobile-auth.ts");
+  assert.match(auth, /return \{ user: session\.user, platform, sessionId: session\.id, bearer: bearer !== null \}/);
+});
+
+test("a phone lives and ends with its sign-in and its account, in the schema and the migration", () => {
+  const device = model("AppPushDevice");
+  assert.match(device, /token\s+String\s+@unique/, "one row a phone");
+  assert.match(device, /session\s+MobileSession\s+@relation\(fields: \[sessionId\], references: \[id\], onDelete: Cascade\)/);
+  assert.match(device, /user\s+MobileUser\s+@relation\(fields: \[userId\], references: \[id\], onDelete: Cascade\)/);
+  assert.match(model("InquiryNotice"), /inquiry\s+Inquiry\s+@relation\(fields: \[inquiryId\], references: \[id\], onDelete: Cascade\)/);
+  assert.doesNotMatch(model("Inquiry"), /toldKey|notified/i, "Inquiry gains no column: the console's queries stay as they were");
+
+  const sql = raw("prisma/migrations/20261204120000_app_notifications/migration.sql");
+  assert.match(sql, /CREATE TABLE "AppPushDevice"/);
+  assert.match(sql, /CREATE TABLE "InquiryNotice"/);
+  assert.match(sql, /CREATE UNIQUE INDEX "AppPushDevice_token_key"/);
+  assert.match(sql, /REFERENCES "MobileSession"\("id"\) ON DELETE CASCADE/);
+  assert.match(sql, /REFERENCES "MobileUser"\("id"\) ON DELETE CASCADE/);
+  assert.match(sql, /REFERENCES "Inquiry"\("id"\) ON DELETE CASCADE/);
+  assert.doesNotMatch(sql, /\bDROP\b|ALTER TABLE "(Inquiry|MobileUser|MobileSession)"|^\s*(DELETE|UPDATE|TRUNCATE)\b/m, "additions only");
+});
+
+test("only live sign-ins of active accounts are sent to, and an account keeps at most a handful of phones", () => {
+  const devices = read("src/lib/server/push-devices.ts");
+  assert.match(devices, /s\."expiresAt" > now\(\)/);
+  assert.match(devices, /u\."accountStatus" = 'ACTIVE'/);
+  assert.match(devices, /ON CONFLICT \("token"\) DO UPDATE/, "a token already here moves to the sign-in that sent it");
+  assert.match(devices, /export const DEVICES_PER_ACCOUNT = 10;/);
+  assert.match(devices, /LIMIT \$\{DEVICES_PER_ACCOUNT\}/);
+});
+
+test("every change to what a customer reads is told, after the response, with time to do it", () => {
+  assert.match(read("src/lib/inquiry-checked.ts"), /scheduleInquiryNews\(moved\);/, "every Handled that moves Received to Checked");
+  const one = read("src/app/api/admin/inquiry/[id]/route.ts");
+  assert.match(one, /scheduleInquiryNews\(\[updated\.id\]\);/, "the console's popup");
+  // The settle (12 s) and the sends run inside the request's after(): each route that can start one has room for it.
+  for (const route of ["src/app/api/admin/inquiry/[id]/route.ts", "src/app/api/admin/inquiry/route.ts", "src/app/api/employee/leads/status/route.ts"]) {
+    assert.match(read(route), /export const maxDuration = 60;/, route);
+  }
+  const news = read("src/lib/inquiry-news.ts");
+  assert.match(news, /after\(async \(\) =>/);
+  assert.match(news, /setTimeout\(resolve, INQUIRY_NEWS_SETTLE_MS\)/);
+  assert.match(news, /if \(!ids\.length \|\| !fcmConfigured\(\)\) return;/, "nothing at all before the key is set");
+  assert.match(news, /now\.status === "spam" \|\| now\.status === "deleted"/);
+  assert.match(news, /statusUpdatedAt\.getTime\(\) > since/, "a later change sends, once it has stood");
+  assert.match(news, /WHERE "InquiryNotice"\."toldKey" IS DISTINCT FROM EXCLUDED\."toldKey"/, "claimed once, so never sent twice");
+});
+
+test("nothing logged names a phone or says what it was told", () => {
+  for (const file of ["src/lib/inquiry-news.ts", "src/lib/server/fcm.ts", "src/lib/server/push-devices.ts"]) {
+    const code = read(file);
+    for (const call of code.match(/console\.\w+\([\s\S]*?\);/g) ?? []) {
+      // How many phones is fine (tokens.length); a token, the words, the product or the key never.
+      assert.doesNotMatch(call, /\$\{\s*(token|tokens|gone)\s*\}|\btoken\b(?!s\.length)|news\.(title|body)|statusNote|productName|private_?key/i, `${file}: ${call}`);
+    }
+  }
+});
+
+test("FCM is reached only through the key the owner sets; the fake endpoint is the gate's alone", () => {
+  const fcm = read("src/lib/server/fcm.ts");
+  assert.match(fcm, /process\.env\.FCM_SERVICE_ACCOUNT/);
+  assert.match(fcm, /process\.env\.FCM_ENDPOINT\?\.trim\(\) \|\| FCM/);
+  assert.match(fcm, /const FCM = "https:\/\/fcm\.googleapis\.com";/);
+  const vercel = raw("vercel.json");
+  assert.doesNotMatch(vercel, /FCM_/);
+});
+
+test("the limit: per account, open when Upstash is down", async () => {
+  const { LIMITS } = await import("../../src/lib/limit-policy.ts");
+  assert.equal(LIMITS.pushDevice.per, "account");
+  assert.equal(LIMITS.pushDevice.whenDown, "open");
+});
+
+test("the Privacy Policy says what notifications collect, who delivers them, what they say, and how long it is kept", async () => {
+  const { PRIVACY_POLICY, itemText } = await import("../../src/lib/site-legal.ts");
+  const text = PRIVACY_POLICY.sections
+    .flatMap((s) => s.content.flatMap((b) => [b.p ?? "", b.h ?? "", b.after ?? "", ...(b.list ?? []).map((i) => itemText(i))]))
+    .join("\n");
+  assert.match(text, /Notifications in the app/);
+  assert.match(text, /Firebase Cloud Messaging/);
+  assert.match(text, /never advertising or promotions/);
+  assert.match(text, /A phone's notification address: until you sign out of the app on it, turn its notifications off, or delete your account\./);
+  assert.match(text, /your phones' notification addresses/);
+  assert.equal(PRIVACY_POLICY.updated, "4 December 2026");
+  assert.match(raw("src/app/sitemap.ts"), /legal: '2026-12-04'/);
+});

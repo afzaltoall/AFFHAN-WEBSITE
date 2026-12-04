@@ -61,7 +61,7 @@ export const PRIVACY_POLICY: LegalDocument = {
   slug: "privacy",
   title: "Privacy Policy",
   path: "/privacy-policy/",
-  updated: "3 December 2026",
+  updated: "4 December 2026",
   lead: "Learn about how we collect, use, and protect your personal information",
   sections: [
     {
@@ -97,6 +97,8 @@ export const PRIVACY_POLICY: LegalDocument = {
         { list: ["Your name, email address, phone number and country, your company name if you add it, and your message."] },
         { h: "Saved and recently viewed products" },
         { list: ["If you are signed in, the products you save and the products you open, so that you can find them again in your account."] },
+        { h: "Notifications in the app" },
+        { list: ["If you allow notifications, the address that Google's Firebase Cloud Messaging gives your phone for them, linked to your sign-in on that phone."] },
         { h: "Photo search" },
         { list: ["The photo you search with. It is sent to Google's Gemini service to name the product in it, and then used to search our catalogue. We do not keep the photo."] },
         { h: "Supplier Centre" },
@@ -117,6 +119,7 @@ export const PRIVACY_POLICY: LegalDocument = {
           list: [
             "To reply to your requests by phone, WhatsApp or email, find suppliers, prepare quotations and arrange shipping.",
             "To run your account: signing you in, and showing your requests, their status and your saved products.",
+            "In the app, if you allow notifications: to tell you when our team updates one of your requests.",
             "To review supplier applications and to find suppliers for our customers' requests.",
             "To send the emails described below.",
             "To keep the website and the app secure and to stop misuse.",
@@ -146,7 +149,7 @@ export const PRIVACY_POLICY: LegalDocument = {
             "Brevo sends our emails.",
             "Cloudflare checks that the website's sign-in and contact forms are used by people, not automated programs.",
             "Upstash counts requests from each connection, to stop misuse.",
-            "Google provides Google sign-in, and reads the photos used in photo search.",
+            "Google provides Google sign-in, delivers the app's notifications (Firebase Cloud Messaging), and reads the photos used in photo search.",
           ],
         },
         { p: "We do not sell or rent your information. We share it with authorities only when the law requires us to." },
@@ -154,8 +157,8 @@ export const PRIVACY_POLICY: LegalDocument = {
     },
     {
       id: "emails",
-      title: "Emails We Send",
-      description: "The only emails we send, and what happens when one can't be delivered.",
+      title: "Emails and Notifications We Send",
+      description: "The only emails and app notifications we send, and what happens when an email can't be delivered.",
       content: [
         { p: "We do not send newsletters or promotional email. affhan.com sends only these emails:" },
         {
@@ -165,6 +168,8 @@ export const PRIVACY_POLICY: LegalDocument = {
           ],
         },
         { p: "These emails come from noreply@mail.affhan.com and are sent through Brevo. Brevo may record anonymously whether an email was opened or a link was clicked. This is not linked to you or your account. If an email to your address bounces permanently, or you mark one of ours as spam, we stop emailing that address. You can reply to any of our emails; replies go to info@affhan.com." },
+        { h: "Notifications in the app" },
+        { p: "If you allow notifications, the app tells you when our team checks, confirms or closes one of your requests, or writes to you about it. These are the only notifications we send: never advertising or promotions. You can turn them off at any time in your phone's settings." },
       ],
     },
     {
@@ -194,6 +199,7 @@ export const PRIVACY_POLICY: LegalDocument = {
             "Your sign-in, encrypted in your phone's secure storage, so that you stay signed in. If you add accounts with Switch account, each one's sign-in is kept too, until you sign out of it. A sign-in stops working after 30 days.",
             "Your recent searches, so that the search box can suggest them again. They stay on your phone, and you can clear them on the search screen.",
             "Pictures of the products you look at, kept for a while so that pages open faster.",
+            "If you allow notifications, the notification address that Firebase gives your phone.",
             "Signing out removes that account's sign-in from your phone, and uninstalling the app removes everything it stored.",
           ],
         },
@@ -218,6 +224,7 @@ export const PRIVACY_POLICY: LegalDocument = {
             "Your account: until you delete it, or ask us to delete it.",
             "Quote requests, shipping requests, messages and supplier applications: as long as we need them for our business, accounting and legal records, including after the account that sent them is deleted.",
             "Sign-in sessions end after 30 days; password reset codes expire after 5 minutes.",
+            "A phone's notification address: until you sign out of the app on it, turn its notifications off, or delete your account.",
             "An address that bounced or marked our email as spam is kept, so that we do not email it again.",
             "Photos used in photo search are not kept.",
           ],
@@ -241,7 +248,7 @@ export const PRIVACY_POLICY: LegalDocument = {
           list: [
             "your account: your name, email address, mobile number, password, company and address, and its link to your Google account;",
             "your saved and recently viewed products; and",
-            "your sign-ins, on every device.",
+            "your sign-ins on every device, and your phones' notification addresses.",
           ],
         },
         { p: "Quote requests and shipping requests you have already sent are kept as our business records, with the details you gave in them, but they are no longer linked to an account. To have them deleted as well, email info@affhan.com." },

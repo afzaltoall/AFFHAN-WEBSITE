@@ -14,6 +14,7 @@
     "test:trip-repeats": "node --import ./tests/helpers/server-modules.mjs --test \"tests/trip-repeats/*.test.mjs\"",
     "test:lucky-draw": "node --import ./tests/helpers/server-modules.mjs --test \"tests/lucky-draw/*.test.mjs\"",
     "test:lead-pool": "node --import ./tests/helpers/server-modules.mjs --test \"tests/lead-pool/*.test.mjs\"",
+    "test:push": "node --import ./tests/helpers/server-modules.mjs --test \"tests/push/*.test.mjs\"",
     "test:instagram-task": "node --import ./tests/helpers/server-modules.mjs --test \"tests/instagram-task/*.test.mjs\""
   },
   "dependencies": {

@@ -181,6 +181,9 @@ export const checkContactPhoneRateLimit = (userId: string) => checkLimit("contac
 /** The app saving the account's name, company and address, per signed-in account. Fails open. */
 export const checkProfileRateLimit = (userId: string) => checkLimit("profile", userId);
 
+/** The app signing a phone up for notifications, or off them, per signed-in account. Fails open. */
+export const checkPushDeviceRateLimit = (userId: string) => checkLimit("pushDevice", userId);
+
 /** Free China trip applications, website and app, per connection. Fails open. */
 export const checkTripApplicationRateLimit = (req: HasHeaders) => checkLimit("tripApplication", getClientIp(req));
 

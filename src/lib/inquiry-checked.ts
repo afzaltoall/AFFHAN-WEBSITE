@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { scheduleInquiryNews } from "@/lib/inquiry-news";
 
 /** The client, or a transaction's: what lib/lead-pool.ts and lib/cargo.ts pass around. */
 type Db = Omit<typeof prisma, "$connect" | "$disconnect" | "$on" | "$transaction" | "$use" | "$extends">;
@@ -20,7 +21,9 @@ type Db = Omit<typeof prisma, "$connect" | "$disconnect" | "$on" | "$transaction
  * and the trail is theirs alone. Each move goes on the request's trail (InquiryStatusEvent) with who made it, as the
  * console's own control writes it. `by.id` is an AdminUser's id, or an Employee's for Lead or No lead.
  *
- * Returns the ids it moved. Inside `tx` when given (closeOpenRequests's transaction), else in one of its own.
+ * Returns the ids it moved. Inside `tx` when given (closeOpenRequests's transaction), else in one of its own. The
+ * customers' phones are told Checked once the move has stood (lib/inquiry-news.ts); a transaction that rolls back leaves
+ * them Received, and that run then finds nothing to tell.
  */
 export async function checkHandledInquiries(
   ids: string[],
@@ -51,7 +54,9 @@ export async function checkHandledInquiries(
     }
     return moved;
   };
-  return tx ? run(tx) : prisma.$transaction(run, { maxWait: 10_000, timeout: 20_000 });
+  const moved = tx ? await run(tx) : await prisma.$transaction(run, { maxWait: 10_000, timeout: 20_000 });
+  scheduleInquiryNews(moved);
+  return moved;
 }
 
 /**

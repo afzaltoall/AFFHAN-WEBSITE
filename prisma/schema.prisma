@@ -297,6 +297,10 @@ model Inquiry {
 
   statusEvents InquiryStatusEvent[]
 
+  /// What the customer's phones were last told about it (InquiryNotice, lib/inquiry-news.ts). Its own table, never a
+  /// column here, so the console's queries are untouched by it.
+  notice InquiryNotice?
+
   @@index([userId])
   @@index([source])
   @@index([customerStatus])
@@ -727,6 +731,8 @@ model MobileUser {
   productViews ProductView[]
   favourites   ProductFavourite[]
   changes      AccountChange[]
+  // The phones signed up for the app's notifications (AppPushDevice).
+  pushDevices  AppPushDevice[]
 
   // email and phone are @unique, so each already has an index; the separate
   // @@index([email]) and @@index([phone]) duplicated them (security audit
@@ -772,9 +778,43 @@ model MobileSession {
   expiresAt DateTime
   createdAt DateTime   @default(now())
 
+  // The phone that gets this sign-in's notifications, when the app has signed one up (AppPushDevice).
+  pushDevices AppPushDevice[]
+
   // tokenHash is @unique, and its unique index is the lookup index too; a
   // second @@index([tokenHash]) only cost writes (security audit 2026-10-08, L2).
   @@index([userId])
+}
+
+/// A phone that gets the AFFHAN app's notifications (2026-12-04, the owner: "we do the notifications"): the token
+/// Firebase Cloud Messaging gave the app, signed up while signed in (POST /api/mobile/push/). One row a phone
+/// (`token` is unique), tied to the sign-in it came with: switching accounts in the app moves it to the new one, and
+/// signing out, the sign-in ending or the account being deleted removes it (Cascade), so a phone is never told about
+/// an account it is no longer signed in to. Read and written in plain SQL (lib/server/push-devices.ts), so a localhost
+/// needs no `prisma generate` for it, and a database without the table sends nothing.
+model AppPushDevice {
+  id        String        @id @default(uuid())
+  token     String        @unique
+  platform  String // ANDROID | IOS
+  sessionId String
+  session   MobileSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  userId    String
+  user      MobileUser    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @default(now())
+
+  @@index([userId])
+  @@index([sessionId])
+}
+
+/// What a signed-in customer's phones were last told about a request (lib/inquiry-news.ts): the status and the words
+/// they read with it, so the same news never goes twice, and a status set and set back within the settle time sends
+/// nothing. A row only once a notification has gone. Plain SQL, as AppPushDevice.
+model InquiryNotice {
+  inquiryId String   @id
+  inquiry   Inquiry  @relation(fields: [inquiryId], references: [id], onDelete: Cascade)
+  toldKey   String
+  toldAt    DateTime @default(now())
 }
 
 // Inquiries raised from the mobile app.

@@ -60,7 +60,7 @@ const UPDATED = {
   products: '2026-09-15',
   rankings: '2026-09-15',
   /** The website's and the app's Terms & Conditions and Privacy Policy (lib/site-legal.ts). */
-  legal: '2026-12-03',
+  legal: '2026-12-04',
 } as const;
 
 /**

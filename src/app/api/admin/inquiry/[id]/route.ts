@@ -5,8 +5,11 @@ import { applyConsoleTriage, customerKeysOf, heldAmong } from "@/lib/lead-pool";
 import { heldByMessage } from "@/lib/handling";
 import { checkHandledInquiries, reopenCheckedInquiries } from "@/lib/inquiry-checked";
 import { describeStatus, isMobileInquiryStatus } from "@/lib/inquiry-status";
+import { scheduleInquiryNews } from "@/lib/inquiry-news";
 
 export const dynamic = "force-dynamic";
+// The customer's phones are told after the response, once the change has stood 12 s (lib/inquiry-news.ts).
+export const maxDuration = 60;
 
 async function requireAdmin() {
   const admin = await getCurrentUser();
@@ -89,6 +92,7 @@ export async function PATCH(
       },
       select: { id: true, customerStatus: true, statusNote: true, statusUpdatedAt: true },
     });
+    scheduleInquiryNews([updated.id]);
 
     return NextResponse.json({
       id: updated.id,

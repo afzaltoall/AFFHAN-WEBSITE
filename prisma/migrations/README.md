@@ -16,6 +16,7 @@ Each folder here holds the SQL for one schema change, generated with `prisma mig
 | `20261102120000_trip_referrals` | the employee referral task: `TripReferralCode`, `TripReferralSettings`, `TripReferralPayout` and the referral columns on `TripApplication` | applied 2026-11-02 23:22 IST on the owner's go, after the Neon backup branch `backup-2026-11-02-before-trip-referrals` |
 | `20261103120000_trip_application_documents` | `TripApplicationDocument`: a link applicant's ID proof files (new table only) | applied 2026-11-03 08:55 IST on the owner's go, after the Neon backup branch `backup-2026-11-03-before-trip-documents` |
 | `20261110120000_trip_lucky_draw` | `TripDraw`: the lucky draw's draws, live and rehearsal (new table only: 1 table, 3 indexes, 1 foreign key to `TripApplication`, ON DELETE RESTRICT) | applied 2026-11-10 15:11 IST on the owner's go, after the Neon backup branch `backup-2026-11-10-before-lucky-draw` (one transaction; checked: 12 columns, 4 indexes, the key; 0 rows, applications unchanged) |
+| `20261204120000_app_notifications` | the app's notifications: `AppPushDevice` (each phone's FCM token, cascading from its sign-in and its account) and `InquiryNotice` (what a request's phones were last told, cascading from the request). New tables only: 3 indexes, 3 foreign keys | **not applied** |
 
 `20261008181537_otp_send_caps` (`MobilePhoneOtp.ipHash` and two indexes, for text-message caps) was deleted on 2026-10-15, never applied, together with phone sign-in and its codes; `schema.prisma` no longer has those columns either.
 

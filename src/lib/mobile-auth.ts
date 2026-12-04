@@ -133,5 +133,6 @@ export async function mobileSessionOf(request: Request) {
   }
 
   const platform: "APP" | "WEB" = session.platform === "APP" || session.platform === "WEB" ? session.platform : bearer ? "APP" : "WEB";
-  return { user: session.user, platform };
+  // sessionId: the sign-in itself, for what lives and ends with it (the phone signed up for notifications).
+  return { user: session.user, platform, sessionId: session.id, bearer: bearer !== null };
 }

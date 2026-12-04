@@ -6,6 +6,9 @@ import { closeOpenRequests, releaseCustomer, touchCustomer, type LeadRef } from 
 import { POOL_EVENT } from "@/lib/lead-pool-rules";
 
 export const dynamic = "force-dynamic";
+// Lead or No lead tells signed-in customers' phones Checked after the response, once it has stood 12 s
+// (closeOpenRequests → checkHandledInquiries → lib/inquiry-news.ts).
+export const maxDuration = 60;
 
 /**
  * One outcome covers a customer's whole basket, so the cap has to clear the
