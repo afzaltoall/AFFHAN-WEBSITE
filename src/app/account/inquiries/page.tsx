@@ -86,7 +86,9 @@ function Tracker({
   // status where the card offered no way to ask.
   const line =
     status === "CUSTOM" ? null : (
-      <ol className="flex min-w-[19rem] flex-1 items-start gap-0">
+      // On a phone the whole width, the button on the line under it; from sm up it shares a line with the button
+      // while there is room for both.
+      <ol className="flex basis-full items-start gap-0 sm:min-w-[19rem] sm:flex-1">
         {STAGES.map((s, i) => {
           const done = i < current;
           const active = i === current;
@@ -354,8 +356,11 @@ export default function InquiriesPage() {
             // Keyed by source too: the two tables mint their own ids and have
             // no shared uniqueness guarantee.
             <Card key={`${row.source}-${row.id}`}>
-              <div className="flex gap-4 p-4">
-                <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-slate-100">
+              {/* On a phone the photo and the title share the top row and the rest runs the card's full width under
+                  them: beside the photo the step line had 230px of the 304 it needs on a 390px phone, and the card cut
+                  off its last step (the owner, 2026-12-04). From sm up, as before: the photo left of it all. */}
+              <div className="grid grid-cols-[5rem_minmax(0,1fr)] gap-x-4 p-4">
+                <div className="relative h-20 w-20 overflow-hidden rounded-xl bg-slate-100 sm:row-span-2">
                   {row.productImage ? (
                     <Image
                       src={getCdnUrl(row.productImage, 160) ?? row.productImage}
@@ -371,7 +376,7 @@ export default function InquiriesPage() {
                   )}
                 </div>
 
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     {/* The product may have been dropped by a nightly re-sync,
                         which is why the name is copied onto the inquiry. Only
@@ -420,7 +425,9 @@ export default function InquiriesPage() {
                       </>
                     )}
                   </p>
+                </div>
 
+                <div className="col-span-2 min-w-0 sm:col-span-1 sm:col-start-2">
                   {/* Said BY somebody, and now it says so.
                       Unattributed, this read as system boilerplate and got
                       skimmed — it is the answer the customer is waiting for,
