@@ -22,7 +22,7 @@ export const dynamic = "force-dynamic";
  *
  *   200 { ok: true }
  *   400 { error }   no token, or not a Firebase token; no platform
- *   401 { error }   no session, or it has ended; or the website's cookie: only the app has notifications
+ *   401 { error }   no session, or it has ended; or the website's cookie (its browsers sign up at /api/web/push/)
  *   429 { error, reason: "rate_limited", retryAfterSeconds }   60 an hour per account
  *   503 { error }   this database has no notification tables yet
  *
@@ -62,7 +62,7 @@ type Read = { refused: NextResponse } | { userId: string; sessionId: string; bod
 
 async function readRequest(request: Request): Promise<Read> {
   const session = await mobileSessionOf(request);
-  // The app's Bearer sign-in only: the website has no notifications, and a cookie must not sign a phone up.
+  // The app's Bearer sign-in only: a cookie must not sign a phone up (the website's browsers have /api/web/push/).
   if (!session || !session.bearer) {
     return { refused: NextResponse.json({ error: "Sign in to the app to get notifications." }, { status: 401 }) };
   }

@@ -232,6 +232,54 @@ export function inquiryReceivedEmail(details: {
 }
 
 /**
+ * What a customer reads by email when the team updates a request they sent (the owner, 2026-12-04: "Both", an email
+ * beside the browser's and the app's notifications, so that every customer hears whatever their phone): what My
+ * Inquiries now says, in its own words (inquiryNewsWords, lib/inquiry-news-rules.ts), for the product they asked
+ * about, from the sourcing team by their first name, and the way to My Inquiries. An order's update, as the
+ * confirmation is an order: no reference number, no steps, nothing about them read back.
+ */
+export function inquiryUpdateEmail(update: {
+  /** The account's name; the greeting takes its first word. */
+  name: string;
+  productName: string;
+  /** CHECKED, CONFIRMED, CLOSED, or CUSTOM: the team's own words. */
+  status: string;
+  /** What My Inquiries says now, whole. */
+  words: string;
+  /** The badge My Inquiries shows: Checked, Confirmed, Closed (for CUSTOM, the words themselves). */
+  label: string;
+}): Omit<EmailMessage, "to"> {
+  const firstName = update.name.trim().split(/\s+/)[0] ?? "";
+  const product = update.productName.replace(/\s+/g, " ").trim() || "Your request";
+  const by =
+    update.status === "CHECKED"
+      ? { subject: `We've checked your ${BRAND} request`, heading: "We've checked your request" }
+      : update.status === "CONFIRMED"
+        ? { subject: `Your ${BRAND} request is confirmed`, heading: "Your request is confirmed" }
+        : update.status === "CLOSED"
+          ? { subject: `An update on your ${BRAND} request`, heading: "Your request is closed" }
+          : { subject: `An update on your ${BRAND} request`, heading: "An update on your request" };
+  const rows: [string, string][] = [
+    ["Product", product],
+    // The team's own words are already the message: the badge would only repeat them.
+    ["Status", update.status === "CUSTOM" ? "Update" : update.label],
+  ];
+
+  return render(
+    by.subject,
+    [
+      { kind: "heading", text: by.heading },
+      { kind: "para", text: `Hi ${firstName || "there"},` },
+      { kind: "para", text: update.words.trim() },
+      { kind: "details", rows },
+      { kind: "para", text: `See your requests: ${SITE}/account/inquiries/` },
+      { kind: "signoff", text: `${BRAND} Sourcing Team` },
+    ],
+    `You received this email because you sent a request on affhan.com. ${ASK}`
+  );
+}
+
+/**
  * The customers the open pool gave up on in one sweep: a week in the pool, and nobody took them on or recorded
  * an outcome.
  *

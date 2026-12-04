@@ -74,18 +74,35 @@ test("every change to what a customer reads is told, after the response, with ti
   const news = read("src/lib/inquiry-news.ts");
   assert.match(news, /after\(async \(\) =>/);
   assert.match(news, /setTimeout\(resolve, INQUIRY_NEWS_SETTLE_MS\)/);
-  assert.match(news, /if \(!ids\.length \|\| !fcmConfigured\(\)\) return;/, "nothing at all before the key is set");
+  assert.match(
+    news,
+    /if \(!ids\.length \|\| !\(fcmConfigured\(\) \|\| webPushConfigured\(\) \|\| brevoConfigured\(\)\)\) return;/,
+    "nothing at all before some way of telling is set up",
+  );
   assert.match(news, /now\.status === "spam" \|\| now\.status === "deleted"/);
   assert.match(news, /statusUpdatedAt\.getTime\(\) > since/, "a later change sends, once it has stood");
   assert.match(news, /WHERE "InquiryNotice"\."toldKey" IS DISTINCT FROM EXCLUDED\."toldKey"/, "claimed once, so never sent twice");
 });
 
-test("nothing logged names a phone or says what it was told", () => {
-  for (const file of ["src/lib/inquiry-news.ts", "src/lib/server/fcm.ts", "src/lib/server/push-devices.ts"]) {
+test("nothing logged names a phone, a browser or an inbox, or says what it was told", () => {
+  for (const file of [
+    "src/lib/inquiry-news.ts",
+    "src/lib/server/fcm.ts",
+    "src/lib/server/push-devices.ts",
+    "src/lib/server/web-push.ts",
+    "src/lib/server/web-push-subscriptions.ts",
+    "src/app/api/web/push/route.ts",
+    "src/app/api/web/push/status/route.ts",
+  ]) {
     const code = read(file);
     for (const call of code.match(/console\.\w+\([\s\S]*?\);/g) ?? []) {
-      // How many phones is fine (tokens.length); a token, the words, the product or the key never.
-      assert.doesNotMatch(call, /\$\{\s*(token|tokens|gone)\s*\}|\btoken\b(?!s\.length)|news\.(title|body)|statusNote|productName|private_?key/i, `${file}: ${call}`);
+      // How many phones and browsers is fine (tokens.length, browsers.length); a token, an address, the words, the
+      // product or a key never.
+      assert.doesNotMatch(
+        call,
+        /\$\{\s*(token|tokens|gone|email|endpoint|browser|subscription)\s*\}|\btoken\b(?!s\.length)|\bendpoint\b|\bp256dh\b|\bauth\b|news\.(title|body)|told\.words|statusNote|productName|private_?key/i,
+        `${file}: ${call}`,
+      );
     }
   }
 });
@@ -113,7 +130,7 @@ test("the Privacy Policy says what notifications collect, who delivers them, wha
   assert.match(text, /Notifications in the app/);
   assert.match(text, /Firebase Cloud Messaging/);
   assert.match(text, /A phone's notification address: until you sign out of the app on it, turn its notifications off, or delete your account\./);
-  assert.match(text, /your phones' notification addresses, and the record of product suggestions sent to you/);
+  assert.match(text, /the notification addresses of your phones and browsers, and the record of product suggestions sent to you/);
   // Product suggestions (2026-12-04): what they use, how often, what they show, and how to turn them off alone.
   assert.match(text, /at most once every two days: one from the categories of the products you have opened, saved or asked about/);
   assert.match(text, /never a price/);

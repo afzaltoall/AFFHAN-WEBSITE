@@ -99,6 +99,13 @@ export const PRIVACY_POLICY: LegalDocument = {
         { list: ["If you are signed in, the products you save and the products you open, so that you can find them again in your account, and, if you allow notifications in the app, so that we can suggest products like them."] },
         { h: "Notifications in the app" },
         { list: ["If you allow notifications, the address that Google's Firebase Cloud Messaging gives your phone for them, linked to your sign-in on that phone."] },
+        { h: "Notifications in your browser", only: "web" },
+        {
+          list: [
+            "If you allow notifications on affhan.com, the address that your browser's push service gives your browser for them, and the keys that let only your browser read them, linked to your sign-in in that browser.",
+          ],
+          only: "web",
+        },
         { h: "Photo search" },
         { list: ["The photo you search with. It is sent to Google's Gemini service to name the product in it, and then used to search our catalogue. We do not keep the photo."] },
         { h: "Supplier Centre" },
@@ -120,6 +127,7 @@ export const PRIVACY_POLICY: LegalDocument = {
             "To reply to your requests by phone, WhatsApp or email, find suppliers, prepare quotations and arrange shipping.",
             "To run your account: signing you in, and showing your requests, their status and your saved products.",
             "In the app, if you allow notifications: to tell you when our team updates one of your requests, and to suggest products from the categories you have looked at, saved or asked about.",
+            { text: "On the website, if you allow notifications in your browser: to tell you when our team updates one of your requests.", only: "web" },
             "To review supplier applications and to find suppliers for our customers' requests.",
             "To send the emails described below.",
             "To keep the website and the app secure and to stop misuse.",
@@ -150,6 +158,10 @@ export const PRIVACY_POLICY: LegalDocument = {
             "Cloudflare checks that the website's sign-in and contact forms are used by people, not automated programs.",
             "Upstash counts requests from each connection, to stop misuse.",
             "Google provides Google sign-in, delivers the app's notifications (Firebase Cloud Messaging), and reads the photos used in photo search.",
+            {
+              text: "Your browser's own push service delivers the website's notifications: Google's for Chrome, Microsoft's for Edge, Mozilla's for Firefox and Apple's for Safari. They are encrypted so that only your browser can read them.",
+              only: "web",
+            },
           ],
         },
         { p: "We do not sell or rent your information. We share it with authorities only when the law requires us to." },
@@ -158,11 +170,12 @@ export const PRIVACY_POLICY: LegalDocument = {
     {
       id: "emails",
       title: "Emails and Notifications We Send",
-      description: "The only emails and app notifications we send, and what happens when an email can't be delivered.",
+      description: "The only emails and notifications we send, and what happens when an email can't be delivered.",
       content: [
         { p: "We do not send newsletters or promotional email. affhan.com sends only these emails:" },
         {
           list: [
+            "Updates on your requests: when our team checks, confirms or closes a quote request you sent while signed in, or writes to you about it, an email to the email address on your account, saying what My Inquiries now says.",
             "Password reset: a six-digit code to the email address on your account. It expires after 5 minutes and works once. If your account signs in with Google and has no password, we send a short note saying so instead. If you didn't ask for a reset, you can ignore either email.",
             "Supplier Centre: a six-digit code to confirm your email address when you register, password reset codes, and an email when we change the status of your application or reply to it.",
           ],
@@ -172,6 +185,11 @@ export const PRIVACY_POLICY: LegalDocument = {
         { p: "If you allow notifications, the app tells you when our team checks, confirms or closes one of your requests, or writes to you about it." },
         { p: "It also suggests a product now and then, at most once every two days: one from the categories of the products you have opened, saved or asked about in your account, or, until there are some, a popular one. A suggestion shows the product's picture and name, never a price, and opens the product in the app. What you type in the search box is not used: it stays on your phone." },
         { p: "You can turn off product suggestions on their own (in the app, Settings, then Product suggestions), and keep the request updates, or turn off all notifications in your phone's settings." },
+        { h: "Notifications in your browser", only: "web" },
+        {
+          p: "If you allow notifications on affhan.com, your browser tells you when our team checks, confirms or closes one of your requests, or writes to you about it, and pressing one opens My Inquiries. They are only about your requests, never products or offers. To stop them, press Turn off on My Inquiries, or block notifications for affhan.com in your browser's settings.",
+          only: "web",
+        },
       ],
     },
     {
@@ -193,6 +211,10 @@ export const PRIVACY_POLICY: LegalDocument = {
             "Your account's name, email address, phone number and picture, so that pages show you are signed in straight away. They are cleared when you sign out.",
             "Your recent searches, so that the search box can suggest them again. They stay on your device.",
             { text: "Small settings, such as whether the Free China Business Trip film plays sound.", only: "web" },
+            {
+              text: "If you allow notifications, a small script (a service worker) that shows them, and your browser's subscription for them. Turning notifications off removes the subscription.",
+              only: "web",
+            },
           ],
         },
         { h: "Stored on your phone by the AFFHAN app" },
@@ -227,6 +249,10 @@ export const PRIVACY_POLICY: LegalDocument = {
             "Quote requests, shipping requests, messages and supplier applications: as long as we need them for our business, accounting and legal records, including after the account that sent them is deleted.",
             "Sign-in sessions end after 30 days; password reset codes expire after 5 minutes.",
             "A phone's notification address: until you sign out of the app on it, turn its notifications off, or delete your account.",
+            {
+              text: "A browser's notification address: until you turn its notifications off, sign out of the website in that browser, or delete your account, or until the browser's push service says it has expired.",
+              only: "web",
+            },
             "A record of the product suggestions sent to you: 180 days, so that the same product is not suggested twice.",
             "An address that bounced or marked our email as spam is kept, so that we do not email it again.",
             "Photos used in photo search are not kept.",
@@ -251,7 +277,7 @@ export const PRIVACY_POLICY: LegalDocument = {
           list: [
             "your account: your name, email address, mobile number, password, company and address, and its link to your Google account;",
             "your saved and recently viewed products; and",
-            "your sign-ins on every device, your phones' notification addresses, and the record of product suggestions sent to you.",
+            "your sign-ins on every device, the notification addresses of your phones and browsers, and the record of product suggestions sent to you.",
           ],
         },
         { p: "Quote requests and shipping requests you have already sent are kept as our business records, with the details you gave in them, but they are no longer linked to an account. To have them deleted as well, email info@affhan.com." },

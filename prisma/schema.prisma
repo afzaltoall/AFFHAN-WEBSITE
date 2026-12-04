@@ -733,6 +733,7 @@ model MobileUser {
   changes      AccountChange[]
   // The phones signed up for the app's notifications (AppPushDevice).
   pushDevices  AppPushDevice[]
+  webPushSubscriptions WebPushSubscription[]
   // The product suggestions sent to those phones (ProductNotice).
   productNotices ProductNotice[]
 
@@ -782,6 +783,7 @@ model MobileSession {
 
   // The phone that gets this sign-in's notifications, when the app has signed one up (AppPushDevice).
   pushDevices AppPushDevice[]
+  webPushSubscriptions WebPushSubscription[]
 
   // tokenHash is @unique, and its unique index is the lookup index too; a
   // second @@index([tokenHash]) only cost writes (security audit 2026-10-08, L2).
@@ -798,6 +800,28 @@ model AppPushDevice {
   id        String        @id @default(uuid())
   token     String        @unique
   platform  String // ANDROID | IOS
+  sessionId String
+  session   MobileSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  userId    String
+  user      MobileUser    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @default(now())
+
+  @@index([userId])
+  @@index([sessionId])
+}
+
+/// A browser that gets the website's notifications (2026-12-04, the owner: "website panidu perfect taa"): its Web Push
+/// subscription, signed up while signed in on the website (POST /api/web/push/): the push service's address for it
+/// (`endpoint`, unique: one row a browser) and the two keys that let only that browser read a message. Tied to the
+/// sign-in it came with, as AppPushDevice is: signing out, the sign-in ending or the account being deleted removes it
+/// (Cascade). Plain SQL (lib/server/web-push-subscriptions.ts), so a localhost needs no `prisma generate` for it, and
+/// a database without the table sends nothing.
+model WebPushSubscription {
+  id        String        @id @default(uuid())
+  endpoint  String        @unique
+  p256dh    String
+  auth      String
   sessionId String
   session   MobileSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   userId    String

@@ -7,6 +7,7 @@ import { BadgeCheck, Check, Loader2, MessageSquareText, Package, RefreshCw, X } 
 import { getCdnUrl } from "@/lib/cdn";
 import { timeAgo } from "@/lib/relative-time";
 import { Card, EmptyState, Fade, SectionHeader } from "@/components/account/AccountShell";
+import { WebPushOffer } from "@/components/notifications/WebPushOffer";
 
 /**
  * Every quote this customer has asked for, and where each one stands.
@@ -347,6 +348,8 @@ export default function InquiriesPage() {
         </Card>
       ) : (
         <div className="space-y-3">
+          {/* This browser's notifications for these requests, on or off (the owner, 2026-12-04). */}
+          <WebPushOffer variant="account" />
           {rows.map((row) => (
             // Keyed by source too: the two tables mint their own ids and have
             // no shared uniqueness guarantee.

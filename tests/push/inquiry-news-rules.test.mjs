@@ -2,7 +2,16 @@
 // notifications"; src/lib/inquiry-news-rules.ts). Run: npm run test:push
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { INQUIRY_NEWS_SETTLE_MS, NEWS_BODY_MAX, NEWS_TITLE_MAX, inquiryNewsOf, isNewsTo } from "@/lib/inquiry-news-rules";
+import {
+  EMAIL_AND_BROWSER_FROM,
+  INQUIRY_NEWS_SETTLE_MS,
+  NEWS_BODY_MAX,
+  NEWS_TITLE_MAX,
+  emailAndBrowserFor,
+  inquiryNewsOf,
+  inquiryNewsWords,
+  isNewsTo,
+} from "@/lib/inquiry-news-rules";
 
 const at = (customerStatus, statusNote = null, productName = "Wireless earbuds") => inquiryNewsOf({ customerStatus, statusNote, productName });
 
@@ -61,4 +70,34 @@ test("long names and notes are cut to fit a notification, with an ellipsis", () 
 
 test("a change stands as long as the supplier's decision emails wait", () => {
   assert.equal(INQUIRY_NEWS_SETTLE_MS, 12_000);
+});
+
+test('the email and the browser: only requests sent from the evening the owner chose ("Only requests sent from now on")', () => {
+  assert.equal(EMAIL_AND_BROWSER_FROM, Date.parse("2026-12-04T20:00:00+05:30"));
+  assert.equal(emailAndBrowserFor(new Date("2026-12-04T14:30:00Z")), true, "8 pm in India, to the second");
+  assert.equal(emailAndBrowserFor(new Date("2026-12-04T14:29:59Z")), false);
+  assert.equal(emailAndBrowserFor("2026-12-05T09:00:00+05:30"), true);
+  assert.equal(emailAndBrowserFor(new Date("2026-11-20T10:00:00Z")), false, "a request sent before is never written about");
+  assert.equal(emailAndBrowserFor("not a date"), false);
+});
+
+test("the email's words are whole, where a notification clips them", () => {
+  const long = "x".repeat(NEWS_BODY_MAX + 50);
+  assert.deepEqual(inquiryNewsWords({ customerStatus: "CHECKED", statusNote: null }), {
+    status: "CHECKED",
+    label: "Checked",
+    words: "Our team has checked your request and will call you.",
+  });
+  assert.deepEqual(inquiryNewsWords({ customerStatus: "CLOSED", statusNote: "We couldn't agree on the price." }), {
+    status: "CLOSED",
+    label: "Closed",
+    words: "This request is closed. We couldn't agree on the price.",
+  });
+  assert.equal(inquiryNewsWords({ customerStatus: "CUSTOM", statusNote: long }).words, long);
+  assert.equal(inquiryNewsWords({ customerStatus: "PENDING", statusNote: null }), null);
+  assert.equal(inquiryNewsWords({ customerStatus: "CUSTOM", statusNote: "  " }), null);
+  // The notification is the same words, clipped, under the same key.
+  const news = inquiryNewsOf({ customerStatus: "CUSTOM", statusNote: long, productName: "Bag" });
+  assert.equal(news.key, `CUSTOM\n${long}`);
+  assert.ok(news.body.length <= NEWS_BODY_MAX);
 });

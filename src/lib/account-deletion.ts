@@ -9,8 +9,9 @@ import { customerLoginKey } from "@/lib/password";
  * One transaction removes the account and everything that is only the account's:
  *   - the MobileUser row: name, email, mobile, password hash, Google id, picture, company and address;
  *   - by the schema's cascades, its sessions on every device (the website's cookie and the app's token are the same
- *     table, so both stop working at once), the phones signed up for its notifications (AppPushDevice) and the record
- *     of product suggestions sent to them (ProductNotice), its saved and viewed products, its record of its own
+ *     table, so both stop working at once), the phones and browsers signed up for its notifications (AppPushDevice,
+ *     WebPushSubscription) and the record of product suggestions sent to them (ProductNotice), its saved and viewed
+ *     products, its record of its own
  *     changes, and the old app inquiries table's rows (none on production);
  *   - its password reset codes, and its failed sign-ins (the lockout's rows), which name it by its email.
  *

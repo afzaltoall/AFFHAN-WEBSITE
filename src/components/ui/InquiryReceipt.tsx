@@ -6,6 +6,7 @@ import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowRight, Headset } from "lucide-react";
 import { getCdnUrl } from "@/lib/cdn";
+import { WebPushOffer } from "@/components/notifications/WebPushOffer";
 
 /** What was sent, as the form had it. */
 export interface SentRequest {
@@ -172,6 +173,9 @@ export function InquiryReceipt({
           Continue browsing
         </button>
       </motion.div>
+
+      {/* Notifications in this browser, offered where it can have them (the owner, 2026-12-04); nothing otherwise. */}
+      <WebPushOffer variant="receipt" />
     </motion.div>
   );
 }

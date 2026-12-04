@@ -62,7 +62,7 @@ export default function DeleteAccountPage() {
           <ul className="list-disc space-y-2 pl-5 marker:text-[#245B6D]">
             <li>your account: your name, email address, mobile number, password, company and address, and its link to your Google account;</li>
             <li>your saved and recently viewed products; and</li>
-            <li>your sign-ins, on every device, in the app and on the website, and the app&rsquo;s notifications to them.</li>
+            <li>your sign-ins, on every device, in the app and on the website, and the notifications to them.</li>
           </ul>
         </Card>
 
