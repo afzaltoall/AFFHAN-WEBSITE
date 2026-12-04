@@ -1,15 +1,19 @@
 /**
  * The website's notifications, in the customer's browser (the owner, 2026-12-04: "website panidu perfect taa"; the
- * server's side is lib/server/web-push.ts and /api/web/push/). Nothing here runs until a page shows the offer
- * (components/notifications/WebPushOffer.tsx), and the service worker (public/sw.js) is registered only when the
- * customer presses Turn on, so pages load exactly as before for everyone else.
+ * server's side is lib/server/web-push.ts and /api/web/push/). The browser's own question is the only switch (the owner,
+ * the same evening: "users ku on off kata venda ... just browser la katatum allow avalodha", "turn off la kudutha summa
+ * summa off on panitu erupanga"): no page has a Turn on or a Turn off. A signed-in customer's press of Submit Inquiry
+ * asks where this browser has never been asked, and signs it up again without a question where it allowed affhan.com
+ * before. A customer who wants none blocks them in the browser, which drops its subscription; the server forgets the
+ * browser at the next update, when the push service says it is gone.
  *
- * Where a browser can't have them, they are "unsupported" and nothing is shown: an iPhone's Safari outside the Home
- * Screen, the Android app's WebView, a page that isn't on HTTPS. The customer still hears by email.
+ * The service worker (public/sw.js) is registered only once a browser has allowed them, so pages load exactly as before
+ * for everyone else. Where a browser can't have them (an iPhone's Safari outside the Home Screen, the Android app's
+ * WebView, Brave while its Google push service is off), nothing is shown: the customer hears by email anyway.
  */
 
-/** unsupported: never offered here; blocked: the customer said no in the browser; off; on (this browser, this account). */
-export type WebPushState = "unsupported" | "blocked" | "off" | "on";
+/** blocked: the customer said no in the browser; off: not signed up; on: signed up, this browser, this account. */
+export type WebPushState = "blocked" | "off" | "on";
 
 export function webPushSupported(): boolean {
   return (
@@ -42,104 +46,103 @@ export function webPushKey(): Promise<string | null> {
   return keyRead;
 }
 
-/** The browser's answer to the question asked as Submit Inquiry was pressed (askOnSubmit), or null when none was. */
-let askedOnSubmit: Promise<NotificationPermission> | null = null;
+/** What the last press of Submit Inquiry started on this page (it may still be running), or null. */
+let fromSubmit: Promise<WebPushState> | null = null;
+/** The question is asked once a page: closed unanswered, it comes again on another page, never at every press. */
+let askedOnThisPage = false;
 
 /**
- * Ask the browser "Allow notifications?" now, straight from the customer's press of Submit Inquiry (the owner, 2026-12-04:
- * "allow kekanum normal la browser la", and Turn on kept too). Called inside the press, before anything is awaited, so
- * every browser shows its question. Only where this browser has never been asked (a Block is the customer's, and
- * stays), and only once the website's key is known (webPushKey, read when the form opens): never a question whose yes
- * could not be used. The confirmation (WebPushOffer) takes the answer: a yes signs the browser up.
+ * Call inside the press of Submit Inquiry, before anything is awaited, so a browser that asks shows its question. For a
+ * signed-in customer the browser's permission decides: never asked here, the browser asks "Allow notifications?" now;
+ * allowed before, the browser is signed up again without a question (a sign-up can be lost: a permission reset, a new
+ * sign-in, a push service letting it go); blocked, nothing. A yes signs the browser up here, whatever is on screen by
+ * then: the customer may close the confirmation, or go on to My Inquiries, before the browser has the answer.
+ * The key must be known (webPushKey, read when the form opens): never a question whose yes could not be used.
  */
-export function askOnSubmit(): void {
-  if (askedOnSubmit || !knownKey || !webPushSupported() || Notification.permission !== "default") return;
-  try {
-    const answer = Notification.requestPermission();
-    if (answer && typeof answer.then === "function") askedOnSubmit = answer;
-  } catch {
-    askedOnSubmit = null;
+export function signUpOnSubmit(signedIn: boolean): void {
+  fromSubmit = null;
+  if (!signedIn || !knownKey || !webPushSupported()) return;
+  const permission = Notification.permission;
+  if (permission === "denied") return;
+  if (permission === "default") {
+    if (askedOnThisPage) return;
+    askedOnThisPage = true;
   }
+  const started = signUpBrowser(knownKey);
+  started.catch(() => {});
+  fromSubmit = started;
 }
 
-/** The answer to the question asked on Submit, or null when none was asked on this page. */
-export function answerFromSubmit(): Promise<NotificationPermission> | null {
-  return askedOnSubmit;
+/** What the last press of Submit Inquiry started (it may still be running), or null when it started nothing. */
+export function signUpFromSubmit(): Promise<WebPushState> | null {
+  return fromSubmit;
 }
 
-async function currentSubscription(): Promise<PushSubscription | null> {
-  try {
-    const registration = await navigator.serviceWorker.getRegistration("/");
-    return registration ? await registration.pushManager.getSubscription() : null;
-  } catch {
-    return null;
-  }
+/** The sign-up running now: a second call asks nothing more and waits for it. */
+let signingUp: Promise<WebPushState> | null = null;
+
+/**
+ * Sign this browser up for the signed-in account. Its first step is the browser's question where one is needed, so it
+ * is called straight from a press (Safari and Firefox ask only then); where the browser allowed before, that step
+ * answers at once. Rejects when the browser or the website could not sign it up (Brave, with its Google push service
+ * off, refuses the subscription).
+ */
+export function signUpBrowser(key: string): Promise<WebPushState> {
+  signingUp ??= (async (): Promise<WebPushState> => {
+    const permission = await Notification.requestPermission();
+    if (permission === "denied") return "blocked";
+    if (permission !== "granted") return "off";
+    const registration = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+    await navigator.serviceWorker.ready;
+    const subscription = await registration.pushManager.getSubscription();
+    // Already the website's, for this sign-in: nothing to write (the account's sign-ups are limited to 60 an hour,
+    // with the app's).
+    if (subscription && madeWith(subscription, key) && (await websiteHas(subscription.endpoint))) return "on";
+    // Otherwise a fresh one, sure to work: one the website let go of may be dead at its push service (the push service
+    // said it was gone), and one made with another key never works.
+    if (subscription) await subscription.unsubscribe().catch(() => false);
+    const fresh = await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: keyBytes(key).buffer as ArrayBuffer,
+    });
+    const response = await fetch("/api/web/push/", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ subscription: fresh.toJSON() }),
+    });
+    if (!response.ok) throw new Error(`the website answered ${response.status}`);
+    return "on";
+  })().finally(() => {
+    signingUp = null;
+  });
+  return signingUp;
 }
 
 /**
- * Where this browser stands for the signed-in account. "on" only when the website itself says so: a browser can keep a
- * subscription the website has let go of (its sign-in ended, or another account signed it up since).
+ * Where this browser allowed affhan.com notifications, see that the signed-in account still has it, without a question
+ * (the owner's phone, 2026-12-04: allowed, yet nothing signed up, because the yes came after the confirmation had gone,
+ * which the version then live dropped). A sign-up is also lost to a new sign-in, or to a push service letting it go.
+ * Resolves null where the browser has not allowed them, or nothing could be done.
  */
-export async function webPushState(key: string | null): Promise<WebPushState> {
-  if (!webPushSupported() || !key) return "unsupported";
-  if (Notification.permission === "denied") return "blocked";
-  if (Notification.permission !== "granted") return "off";
-  const subscription = await currentSubscription();
-  if (!subscription || !madeWith(subscription, key)) return "off";
+export async function keepSignedUp(): Promise<WebPushState | null> {
+  if (!webPushSupported() || Notification.permission !== "granted") return null;
+  const key = await webPushKey();
+  if (!key) return null;
+  return signUpBrowser(key).catch(() => null);
+}
+
+/** Whether the website sends the signed-in account's news to this subscription, through this sign-in. */
+async function websiteHas(endpoint: string): Promise<boolean> {
   try {
     const response = await fetch("/api/web/push/status/", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ endpoint: subscription.endpoint }),
+      body: JSON.stringify({ endpoint }),
     });
-    if (!response.ok) return "off";
-    return ((await response.json()) as { on?: unknown }).on === true ? "on" : "off";
+    return response.ok && ((await response.json()) as { on?: unknown }).on === true;
   } catch {
-    return "off";
+    return false;
   }
-}
-
-/**
- * Turn notifications on for this browser. Call it straight from the press, with the key already fetched: the browser's
- * question comes first, while the press is still fresh (Safari and Firefox ask only then). Throws when the website
- * could not sign the browser up.
- */
-export async function turnOnWebPush(key: string): Promise<WebPushState> {
-  const permission = await Notification.requestPermission();
-  if (permission === "denied") return "blocked";
-  if (permission !== "granted") return "off";
-  const registration = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
-  await navigator.serviceWorker.ready;
-  let subscription = await registration.pushManager.getSubscription();
-  // Made with another key (the website's key changed): it can never be used, so start again.
-  if (subscription && !madeWith(subscription, key)) {
-    await subscription.unsubscribe().catch(() => false);
-    subscription = null;
-  }
-  if (!subscription) {
-    subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key).buffer as ArrayBuffer });
-  }
-  const response = await fetch("/api/web/push/", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ subscription: subscription.toJSON() }),
-  });
-  if (!response.ok) throw new Error(`the website answered ${response.status}`);
-  return "on";
-}
-
-/** Turn them off for this browser: the website forgets it, and the browser lets go of its subscription. */
-export async function turnOffWebPush(): Promise<WebPushState> {
-  const subscription = await currentSubscription();
-  if (subscription) {
-    await fetch("/api/web/push/", {
-      method: "DELETE",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ endpoint: subscription.endpoint }),
-    }).catch(() => null);
-    await subscription.unsubscribe().catch(() => false);
-  }
-  return "off";
 }
 
 function keyBytes(key: string): Uint8Array {

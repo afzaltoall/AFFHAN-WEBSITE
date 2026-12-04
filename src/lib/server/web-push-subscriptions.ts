@@ -65,15 +65,17 @@ export async function registerWebPush(browser: BrowserSubscription & { sessionId
   ]);
 }
 
-/** This browser no longer wants the account's notifications (Turn off). Only the account's own subscription. */
-export async function forgetWebPush(browser: { endpoint: string; userId: string }): Promise<void> {
-  await prisma.$executeRaw`DELETE FROM "WebPushSubscription" WHERE "endpoint" = ${browser.endpoint} AND "userId" = ${browser.userId}`;
-}
-
-/** Whether this browser is signed up for this account now. */
-export async function webPushIsOn(browser: { endpoint: string; userId: string }): Promise<boolean> {
+/**
+ * Whether this browser is signed up for this account through this sign-in now: only then is it sent to (browsersOf
+ * joins the sign-in), so one left under an ended sign-in counts as not signed up, and the browser signs up again. There
+ * is no Turn off (the owner, 2026-12-04: the browser's own question is the only switch): a customer who wants none
+ * blocks them in the browser, and forgetEndpoints lets the browser go when its push service says the subscription is gone.
+ */
+export async function webPushIsOn(browser: { endpoint: string; userId: string; sessionId: string }): Promise<boolean> {
   const rows = await prisma.$queryRaw<{ on: number }[]>`
-    SELECT 1 AS "on" FROM "WebPushSubscription" WHERE "endpoint" = ${browser.endpoint} AND "userId" = ${browser.userId} LIMIT 1`;
+    SELECT 1 AS "on" FROM "WebPushSubscription"
+    WHERE "endpoint" = ${browser.endpoint} AND "userId" = ${browser.userId} AND "sessionId" = ${browser.sessionId}
+    LIMIT 1`;
   return rows.length > 0;
 }
 

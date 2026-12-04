@@ -7,7 +7,7 @@ import { BadgeCheck, Check, Loader2, MessageSquareText, Package, RefreshCw, X } 
 import { getCdnUrl } from "@/lib/cdn";
 import { timeAgo } from "@/lib/relative-time";
 import { Card, EmptyState, Fade, SectionHeader } from "@/components/account/AccountShell";
-import { WebPushOffer } from "@/components/notifications/WebPushOffer";
+import { keepSignedUp } from "@/lib/web-push-client";
 
 /**
  * Every quote this customer has asked for, and where each one stands.
@@ -291,6 +291,14 @@ export default function InquiriesPage() {
     };
   }, []);
 
+  // No notification switch here (the owner, 2026-12-04): where this browser allowed affhan.com, the signed-in account
+  // keeps them, checked quietly once the list has loaded (a sign-up can be lost, as the owner's phone showed that
+  // evening). Nothing is shown either way.
+  const listed = rows !== null && error === null;
+  useEffect(() => {
+    if (listed) void keepSignedUp();
+  }, [listed]);
+
   return (
     <Fade>
       <SectionHeader
@@ -350,8 +358,8 @@ export default function InquiriesPage() {
         </Card>
       ) : (
         <div className="space-y-3">
-          {/* This browser's notifications for these requests, on or off (the owner, 2026-12-04). */}
-          <WebPushOffer variant="account" />
+          {/* No notification switch here (the owner, 2026-12-04: "users ku on off kata venda"): the browser's own
+              question, as a request is sent, is the only one. */}
           {rows.map((row) => (
             // Keyed by source too: the two tables mint their own ids and have
             // no shared uniqueness guarantee.

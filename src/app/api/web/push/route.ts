@@ -2,19 +2,22 @@ import { NextResponse } from "next/server";
 import { mobileSessionOf } from "@/lib/mobile-auth";
 import { checkPushDeviceRateLimit, limitReached } from "@/lib/rate-limit";
 import { webPushConfigured, webPushPublicKey } from "@/lib/server/web-push";
-import { forgetWebPush, readEndpoint, readSubscription, registerWebPush, webPushTableMissing } from "@/lib/server/web-push-subscriptions";
+import { readSubscription, registerWebPush, webPushTableMissing } from "@/lib/server/web-push-subscriptions";
 
 export const dynamic = "force-dynamic";
 
 /**
  * The website's notifications (the owner, 2026-12-04; lib/server/web-push.ts sends them, lib/inquiry-news.ts decides
- * when): a signed-in customer's browser signs up for them, or off them.
+ * when): a signed-in customer's browser signs up for them, as a request is sent (lib/web-push-client.ts).
  *
  *   GET    /api/web/push/   { publicKey }   the key browsers sign up with; null while the website has none
  *   POST   /api/web/push/   { subscription: PushSubscription.toJSON() }   sign this browser up
- *   DELETE /api/web/push/   { endpoint }                                   sign it off (Turn off)
  *
- *   200 { on: true | false }
+ * No way to sign off here (the owner, the same evening: no Turn off; the browser's own question is the switch): a
+ * customer who wants none blocks them in the browser, which drops the subscription, and the next update finds it gone
+ * and forgets it (forgetEndpoints).
+ *
+ *   200 { on: true }
  *   400 { error }   not a subscription from a push service we send to
  *   401 { error }   not signed in on the website (the app's Bearer has /api/mobile/push/)
  *   403 { error }   not from this site's own pages
@@ -42,20 +45,7 @@ export async function POST(request: Request) {
   }
 }
 
-export async function DELETE(request: Request) {
-  const read = await readRequest(request);
-  if ("refused" in read) return read.refused;
-  const endpoint = readEndpoint(read.body?.endpoint);
-  if (!endpoint) return NextResponse.json({ error: "This browser's notifications can't be used." }, { status: 400 });
-  try {
-    await forgetWebPush({ endpoint, userId: read.userId });
-    return NextResponse.json({ on: false });
-  } catch (error) {
-    return failed(error);
-  }
-}
-
-type Read = { refused: NextResponse } | { userId: string; sessionId: string; body: { subscription?: unknown; endpoint?: unknown } | null };
+type Read = { refused: NextResponse } | { userId: string; sessionId: string; body: { subscription?: unknown } | null };
 
 async function readRequest(request: Request): Promise<Read> {
   // A cookie goes with any request to this site, so a page elsewhere must not be able to sign a browser up.

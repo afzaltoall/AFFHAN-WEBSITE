@@ -187,7 +187,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         { p: "You can turn off product suggestions on their own (in the app, Settings, then Product suggestions), and keep the request updates, or turn off all notifications in your phone's settings." },
         { h: "Notifications in your browser", only: "web" },
         {
-          p: "If you allow notifications on affhan.com, your browser tells you when our team checks, confirms or closes one of your requests, or writes to you about it, and pressing one opens My Inquiries. They are only about your requests, never products or offers. To stop them, press Turn off on My Inquiries, or block notifications for affhan.com in your browser's settings.",
+          p: "When you send a request while signed in, your browser asks whether affhan.com may send you notifications. If you allow them, your browser tells you when our team checks, confirms or closes one of your requests, or writes to you about it, and pressing one opens My Inquiries. They are only about your requests, never products or offers. To stop them, block notifications for affhan.com in your browser's settings.",
           only: "web",
         },
       ],
@@ -212,7 +212,7 @@ export const PRIVACY_POLICY: LegalDocument = {
             "Your recent searches, so that the search box can suggest them again. They stay on your device.",
             { text: "Small settings, such as whether the Free China Business Trip film plays sound.", only: "web" },
             {
-              text: "If you allow notifications, a small script (a service worker) that shows them, and your browser's subscription for them. Turning notifications off removes the subscription.",
+              text: "If you allow notifications, a small script (a service worker) that shows them, and your browser's subscription for them. Blocking notifications for affhan.com in your browser removes the subscription.",
               only: "web",
             },
           ],
@@ -250,7 +250,7 @@ export const PRIVACY_POLICY: LegalDocument = {
             "Sign-in sessions end after 30 days; password reset codes expire after 5 minutes.",
             "A phone's notification address: until you sign out of the app on it, turn its notifications off, or delete your account.",
             {
-              text: "A browser's notification address: until you turn its notifications off, sign out of the website in that browser, or delete your account, or until the browser's push service says it has expired.",
+              text: "A browser's notification address: until you sign out of the website in that browser or delete your account, or until the browser's push service says it is no longer in use, as it does once you block notifications for affhan.com in that browser.",
               only: "web",
             },
             "A record of the product suggestions sent to you: 180 days, so that the same product is not suggested twice.",
