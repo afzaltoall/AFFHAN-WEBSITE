@@ -11,6 +11,7 @@ import { lockBodyScroll } from '@/lib/scrollLock';
 import { useQuoteGate } from '@/context/QuoteGateContext';
 import { overlayWillNavigate, useBackDismiss } from "@/lib/useBackDismiss";
 import { InquiryReceipt, type SentRequest } from "@/components/ui/InquiryReceipt";
+import { askOnSubmit, webPushKey, webPushSupported } from "@/lib/web-push-client";
 import { TransformWrapper, TransformComponent } from 'react-zoom-pan-pinch';
 import { ZoomIn, ZoomOut, Maximize, X, ChevronLeft, ChevronRight, Loader2, CheckCircle2, ChevronDown } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -59,6 +60,12 @@ export function InquiryModal({ product, onClose, onNavigate }: InquiryModalProps
       setSent(null);
     }
   }, [product]);
+
+  // The website's notification key, read while the form is filled in, so that Submit can ask the browser at once
+  // (askOnSubmit asks nothing until it is known). Once a page; nothing where a browser can't have notifications.
+  useEffect(() => {
+    if (product && user && webPushSupported()) void webPushKey();
+  }, [product, user]);
 
   // Lock background scroll while the modal is open (it's a fixed full-screen
   // overlay, so we keep the user's scroll position — no jump to top). Shared
@@ -154,6 +161,10 @@ export function InquiryModal({ product, onClose, onNavigate }: InquiryModalProps
   const handleInquirySubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitNote(null);
+    // The browser's own "Allow notifications?", inside this press, for a signed-in customer whose browser has never
+    // been asked (the owner, 2026-12-04); the confirmation takes the answer (WebPushOffer). Signed out, the sign-in
+    // comes first and the confirmation offers Turn on instead.
+    if (user) askOnSubmit();
     // Passes straight through when a session already exists, and waits for
     // /me when the answer is not known yet.
     requireLogin(

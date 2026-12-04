@@ -2,14 +2,25 @@
 
 import { useEffect, useState } from "react";
 import { Bell, BellOff, BellRing } from "lucide-react";
-import { turnOffWebPush, turnOnWebPush, webPushKey, webPushState, webPushSupported, type WebPushState } from "@/lib/web-push-client";
+import {
+  answerFromSubmit,
+  turnOffWebPush,
+  turnOnWebPush,
+  webPushKey,
+  webPushState,
+  webPushSupported,
+  type WebPushState,
+} from "@/lib/web-push-client";
 
 /**
  * The website's notifications for a signed-in customer (the owner, 2026-12-04: "website panidu perfect taa"):
- *   - "receipt", on the confirmation after a request is sent (InquiryReceipt): the offer to turn them on, in the app's
- *     own words ("Get a notification when our team replies."), and what happened once pressed. Not shown to a browser
- *     already signed up, nor to one that said no before: the confirmation is no place to nag.
- *   - "account", on My Inquiries: where this browser stands, to turn them on or off.
+ *   - "receipt", on the confirmation after a request is sent (InquiryReceipt). The browser has usually just asked
+ *     "Allow notifications?" by itself, as Submit Inquiry was pressed (askOnSubmit; the owner: "allow kekanum normal la
+ *     browser la"): this waits for that answer and shows nothing meanwhile; a yes signs the browser up and says so, a
+ *     Block is left alone, and a question closed unanswered leaves the offer, in the app's own words ("Get a
+ *     notification when our team replies."). Where nothing was asked, the offer. Never shown to a browser already
+ *     signed up, nor to one that said no before: the confirmation is no place to nag.
+ *   - "account", on My Inquiries: where this browser stands, to turn them on or off ("inquires layum erukatum turn on").
  * Nothing shows where a browser can't have them, or while the website has no key; the customer hears by email anyway.
  * Under the receipt's buttons, so appearing a moment later moves nothing the customer might be about to press.
  */
@@ -29,6 +40,32 @@ export function WebPushOffer({ variant }: { variant: "receipt" | "account" }) {
     let live = true;
     void (async () => {
       const found = await webPushKey();
+      const asked = variant === "receipt" ? answerFromSubmit() : null;
+      if (asked && found) {
+        // The browser asked as Submit was pressed: its answer decides, and nothing shows until it is given.
+        const permission = await asked.catch((): NotificationPermission => "default");
+        if (!live) return;
+        setKey(found);
+        if (permission === "granted") {
+          setPressed(true);
+          setBusy(true);
+          try {
+            const now = await turnOnWebPush(found);
+            if (live) setState(now);
+          } catch {
+            if (live) {
+              setFailed(true);
+              setState("off");
+            }
+          } finally {
+            if (live) setBusy(false);
+          }
+          return;
+        }
+        // Blocked: the customer's answer, left alone (the receipt shows nothing). Closed unanswered: the offer.
+        setState(permission === "denied" ? "blocked" : "off");
+        return;
+      }
       const now = await webPushState(found);
       if (!live) return;
       setKey(found);
@@ -37,7 +74,7 @@ export function WebPushOffer({ variant }: { variant: "receipt" | "account" }) {
     return () => {
       live = false;
     };
-  }, []);
+  }, [variant]);
 
   const turnOn = () => {
     if (!key || busy) return;

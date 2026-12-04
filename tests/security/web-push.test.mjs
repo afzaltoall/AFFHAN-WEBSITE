@@ -108,6 +108,25 @@ test("the browser and the email tell only requests sent from the owner's evening
   assert.match(read("src/lib/email.ts"), /prisma\.emailSuppression\.findUnique/);
 });
 
+test("the browser asks by itself inside the Submit Inquiry press, once, only where it never has and the key is known", () => {
+  // The owner, 2026-12-04: "both allow kekanum normal la browser la and inquires layum erukatum turn on".
+  const modal = read("src/components/ui/InquiryModal.tsx");
+  assert.match(
+    modal,
+    /const handleInquirySubmit = \(e: React\.FormEvent\) => \{\s*e\.preventDefault\(\);\s*setSubmitNote\(null\);\s*if \(user\) askOnSubmit\(\);\s*requireLogin\(/,
+    "inside the press, before anything is awaited, and only for a signed-in customer",
+  );
+  assert.match(modal, /if \(product && user && webPushSupported\(\)\) void webPushKey\(\);/, "the key is read while the form is filled in");
+  const client = read("src/lib/web-push-client.ts");
+  assert.match(client, /if \(askedOnSubmit \|\| !knownKey \|\| !webPushSupported\(\) \|\| Notification\.permission !== "default"\) return;/, "never a second question, never over a Block, never without a key");
+  const offer = read("src/components/notifications/WebPushOffer.tsx");
+  assert.match(offer, /const asked = variant === "receipt" \? answerFromSubmit\(\) : null;/);
+  assert.match(offer, /if \(permission === "granted"\) \{[\s\S]{0,200}const now = await turnOnWebPush\(found\);/, "a yes signs the browser up at once");
+  assert.match(offer, /setState\(permission === "denied" \? "blocked" : "off"\);/, "a Block is left alone; a question closed unanswered leaves the offer");
+  // Turn on stays on My Inquiries.
+  assert.match(read("src/app/account/inquiries/page.tsx"), /<WebPushOffer variant="account" \/>/);
+});
+
 test("the offer: shown only where a browser can have notifications, never nagging on the confirmation", () => {
   const offer = read("src/components/notifications/WebPushOffer.tsx");
   assert.match(offer, /if \(state === "loading" \|\| state === "unsupported"\) return null;/);

@@ -21,16 +21,50 @@ export function webPushSupported(): boolean {
   );
 }
 
-/** The key browsers sign up with, or null while the website has none. */
-export async function webPushKey(): Promise<string | null> {
+/** This page's answer about the key, once known: a string, or null while the website has none. */
+let knownKey: string | null | undefined;
+let keyRead: Promise<string | null> | null = null;
+
+/** The key browsers sign up with, or null while the website has none. Read once a page; a failed read is tried again. */
+export function webPushKey(): Promise<string | null> {
+  keyRead ??= (async () => {
+    try {
+      const response = await fetch("/api/web/push/", { cache: "no-store" });
+      if (!response.ok) throw new Error(`the website answered ${response.status}`);
+      const json = (await response.json()) as { publicKey?: unknown };
+      knownKey = typeof json.publicKey === "string" && json.publicKey ? json.publicKey : null;
+      return knownKey;
+    } catch {
+      keyRead = null;
+      return null;
+    }
+  })();
+  return keyRead;
+}
+
+/** The browser's answer to the question asked as Submit Inquiry was pressed (askOnSubmit), or null when none was. */
+let askedOnSubmit: Promise<NotificationPermission> | null = null;
+
+/**
+ * Ask the browser "Allow notifications?" now, straight from the customer's press of Submit Inquiry (the owner, 2026-12-04:
+ * "allow kekanum normal la browser la", and Turn on kept too). Called inside the press, before anything is awaited, so
+ * every browser shows its question. Only where this browser has never been asked (a Block is the customer's, and
+ * stays), and only once the website's key is known (webPushKey, read when the form opens): never a question whose yes
+ * could not be used. The confirmation (WebPushOffer) takes the answer: a yes signs the browser up.
+ */
+export function askOnSubmit(): void {
+  if (askedOnSubmit || !knownKey || !webPushSupported() || Notification.permission !== "default") return;
   try {
-    const response = await fetch("/api/web/push/", { cache: "no-store" });
-    if (!response.ok) return null;
-    const json = (await response.json()) as { publicKey?: unknown };
-    return typeof json.publicKey === "string" && json.publicKey ? json.publicKey : null;
+    const answer = Notification.requestPermission();
+    if (answer && typeof answer.then === "function") askedOnSubmit = answer;
   } catch {
-    return null;
+    askedOnSubmit = null;
   }
+}
+
+/** The answer to the question asked on Submit, or null when none was asked on this page. */
+export function answerFromSubmit(): Promise<NotificationPermission> | null {
+  return askedOnSubmit;
 }
 
 async function currentSubscription(): Promise<PushSubscription | null> {
