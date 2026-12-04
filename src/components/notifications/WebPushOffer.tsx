@@ -103,7 +103,8 @@ export function WebPushOffer({ variant }: { variant: "receipt" | "account" }) {
   const words =
     state === "on"
       ? variant === "receipt"
-        ? "Notifications are on. We'll let you know when our team replies."
+        ? // The owner, 2026-12-04: not "Notifications are on", the customer needn't be told the setting; just the promise.
+          "We'll let you know when our team replies."
         : "Notifications are on in this browser."
       : state === "blocked"
         ? "Notifications are blocked for affhan.com. You can allow them in your browser's settings."
