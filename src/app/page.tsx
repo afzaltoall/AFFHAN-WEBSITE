@@ -92,6 +92,11 @@ export const metadata: Metadata = {
 // 60 keeps the page cached — the overwhelming majority of requests are still
 // served from the edge without touching the database — while making the
 // catalogue visibly alive. The cost is at most one regeneration a minute.
+//
+// Kept at a minute on 2026-12-04 with the Vercel bill in view: each
+// regeneration renders this ~2 MB page and writes it to the ISR cache again,
+// and the owner chose that cost so a returning visitor finds new products
+// (CLAUDE.md, "The Vercel bill"). Don't lengthen it without asking.
 export const revalidate = 60;
 
 export default async function Home() {

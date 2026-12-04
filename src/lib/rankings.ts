@@ -127,10 +127,10 @@ export async function getCachedRankings(tab: string, offset: number, limit: numb
  * for that query, and while it was in flight the page showed nothing but
  * skeletons — which is exactly what "the page never loads" turned out to be.
  *
- * unstable_cache keys on the arguments, so each tab/scope/page is cached
- * separately. 60s matches the categories route: short enough that a
- * moderation removal reaches viewers inside a minute, which matters because
- * these are product listings.
+ * unstable_cache keys on the arguments, so each tab is cached separately (a
+ * scope or a page is a slice of its tab's list, cut outside the cache). How long
+ * an entry lives, and how a moderation removal still reaches viewers at once,
+ * is beside the options below.
  */
 const getCachedRankingList = unstable_cache(
   async (tab: string): Promise<{ groups: RankGroup[] }> => {
@@ -264,6 +264,6 @@ const getCachedRankingList = unstable_cache(
   // Five minutes, not the one the per-page cache had: this is every category's products in one query (a few
   // seconds to build), and the first read after it went stale waited on the rebuild (measured: 3.7s and 4.4s, a
   // minute apart). A moderation removal still leaves the page within five minutes, or at once by tag
-  // (/api/revalidate).
+  // (/api/revalidate). The page (app/rankings/page.tsx) rebuilds at the same pace.
   { revalidate: 300, tags: [TAG_CATEGORIES, TAG_PRODUCTS] }
 );

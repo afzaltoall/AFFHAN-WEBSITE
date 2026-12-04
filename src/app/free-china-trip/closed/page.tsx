@@ -17,11 +17,13 @@ import { TRIP_FACTS } from "@/lib/trip-legal";
  * now free china trip page congratulation to the winners animative perfection"): whoever holds each of the five live
  * seats now, read from the draw itself (tripWinners), never written into the page.
  *
- * Read again at most once a minute (ISR), and at once when a live seat is released or restored, or the live draw is
- * cleared (revalidatePath in those routes). Its own title and description, and never indexed: it stands in for the
- * trip's pages, and it names people.
+ * Read again when the winners can change, at once: a live seat released or restored, the live draw cleared, or an
+ * application marked spam or deleted, or put back, in Participants (revalidatePath in those routes); otherwise once a
+ * day (ISR). It was read again every minute until 2026-12-04, when the Vercel bill showed every rebuild (a ~1.2 MB
+ * page written to the ISR cache again) and the owner chose "only when the lucky draw changes". Its own title and
+ * description, and never indexed: it stands in for the trip's pages, and it names people.
  */
-export const revalidate = 60;
+export const revalidate = 86_400;
 
 /** The winners, read once for the title and the page alike. */
 const winners = cache(tripWinners);

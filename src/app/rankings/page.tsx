@@ -46,10 +46,12 @@ export const metadata: Metadata = {
   },
 };
 
-// Matches the cache inside getCachedRankings. The page is a shell around data
-// that changes at most once a minute; regenerating it more often than the data
-// underneath would buy nothing.
-export const revalidate = 60;
+// Five minutes, as the list cache inside getCachedRankings (lib/rankings.ts): the page is a shell around that data,
+// and regenerating it more often than the data underneath buys nothing. It was a minute until 2026-12-04, when the
+// Vercel bill showed four rebuilds in five writing the same ~1.2 MB page to the ISR cache again. Its products still
+// change every five minutes. A catalogue change still reaches it at once: the list's tags are cleared by
+// /api/revalidate.
+export const revalidate = 300;
 
 export default async function RankingsPage() {
   // "hot" with no scope is what the client starts on, so this has to be the

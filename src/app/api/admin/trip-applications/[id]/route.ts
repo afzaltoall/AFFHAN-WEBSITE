@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { prisma, withDbRetry } from "@/lib/prisma";
 import { ADMIN_APPLICATION_INCLUDE, forConsole } from "@/lib/server/trip-admin-rows";
 import { getCurrentUser } from "@/lib/session";
@@ -46,6 +47,10 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
   if (!STATUSES.has(status)) return NextResponse.json({ error: "Unknown status." }, { status: 400 });
   try {
     const row = await prisma.tripApplication.update({ where: { id }, data: { status }, select: { id: true, status: true } });
+    // A winner marked spam or deleted gives up their seat, and putting them back gives it back (lib/server/lucky-draw.ts,
+    // heldNow), so the winners' page is read again on its next visit rather than at its daily refresh. Every status
+    // change does it: telling which ones touch a winner would cost a query, and an extra rebuild costs one render.
+    revalidatePath("/free-china-trip/closed", "page");
     return NextResponse.json(row);
   } catch {
     return NextResponse.json({ error: "Application not found." }, { status: 404 });

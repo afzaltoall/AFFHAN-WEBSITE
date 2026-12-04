@@ -37,7 +37,8 @@ test("the winners are read from the live draw itself, with only their Trip ID, n
 
 test("the page: the countdown until the live draw has a winner, the winners from then on, never indexed", () => {
   const page = read("src/app/free-china-trip/closed/page.tsx");
-  assert.match(page, /export const revalidate = 60;/);
+  // Once a day on its own (the owner, 2026-12-04: "only when the lucky draw changes"; every minute was the Vercel bill).
+  assert.match(page, /export const revalidate = 86_400;/);
   assert.match(page, /const winners = cache\(tripWinners\);/, "read once for the title and the page");
   assert.match(page, /\{won \? <TripWinnersExperience winners=\{won\} \/> : <TripClosedExperience \/>\}/);
   assert.match(page, /const robots = \{ index: false, follow: true \};/);
@@ -46,6 +47,9 @@ test("the page: the countdown until the live draw has a winner, the winners from
   assert.match(release, /if \(changed && mode === "live"\) revalidatePath\("\/free-china-trip\/closed", "page"\);/);
   const clear = read("src/app/api/admin/lucky-draw/clear/route.ts");
   assert.match(clear, /if \(mode === "live"\) revalidatePath\("\/free-china-trip\/closed", "page"\);/);
+  // And when Participants marks an application spam or deleted, or puts it back: a winner's seat goes or comes back.
+  const status = read("src/app/api/admin/trip-applications/[id]/route.ts");
+  assert.match(status, /data: \{ status \}[\s\S]{0,600}revalidatePath\("\/free-china-trip\/closed", "page"\);\s*return NextResponse\.json\(row\);/);
   // The door still sends every trip page there.
   assert.match(read("src/proxy.ts"), /const CLOSED = `\$\{TRIP\}\/closed\/`;/);
 });
