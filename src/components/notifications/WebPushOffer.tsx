@@ -97,7 +97,7 @@ export function WebPushOffer({ variant }: { variant: "receipt" | "account" }) {
           disabled={busy}
           className="shrink-0 rounded-xl bg-[#336888] px-3.5 py-2 text-[13px] font-bold text-white transition-colors hover:bg-[#27506a] disabled:opacity-60 cursor-pointer"
         >
-          {failed ? "Try again" : "Turn on"}
+          {busy ? "Turning on…" : failed ? "Try again" : "Turn on"}
         </button>
       ) : state === "on" && variant === "account" ? (
         <button
@@ -106,7 +106,7 @@ export function WebPushOffer({ variant }: { variant: "receipt" | "account" }) {
           disabled={busy}
           className="shrink-0 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-[13px] font-bold text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
         >
-          Turn off
+          {busy ? "Turning off…" : "Turn off"}
         </button>
       ) : null}
     </div>
