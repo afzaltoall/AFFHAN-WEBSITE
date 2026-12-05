@@ -61,7 +61,7 @@ export const PRIVACY_POLICY: LegalDocument = {
   slug: "privacy",
   title: "Privacy Policy",
   path: "/privacy-policy/",
-  updated: "17 December 2026",
+  updated: "23 December 2026",
   lead: "Learn about how we collect, use, and protect your personal information",
   sections: [
     {
@@ -156,7 +156,7 @@ export const PRIVACY_POLICY: LegalDocument = {
             "Amazon Web Services stores our files and product images (Mumbai, India).",
             "Brevo sends our emails.",
             "Cloudflare checks that the website's sign-in and contact forms are used by people, not automated programs.",
-            "Upstash counts requests from each connection, to stop misuse.",
+            "Upstash counts requests from each connection, to stop misuse. It also holds an update on your request until it is emailed, usually about a minute, so that updates close together reach you in one email, and keeps the last status and reply emailed about each Supplier Centre application, so that the same email is never sent twice.",
             "Google provides Google sign-in, delivers the app's notifications (Firebase Cloud Messaging), and reads the photos used in photo search.",
             {
               text: "Your browser's own push service delivers the website's notifications: Google's for Chrome, Microsoft's for Edge, Mozilla's for Firefox and Apple's for Safari. They are encrypted so that only your browser can read them.",
@@ -175,7 +175,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         { p: "We do not send newsletters or promotional email. affhan.com sends only these emails:" },
         {
           list: [
-            "Updates on your requests: when our team checks, confirms or closes a quote request you sent while signed in, or writes to you about it, an email to the email address on your account, saying what My Inquiries now says.",
+            "Updates on your requests: when our team checks, confirms or closes a quote request you sent while signed in, or writes to you about it, an email to the email address on your account, saying what My Inquiries now says. Updates made within a minute of each other come together in one email.",
             "Password reset: a six-digit code to the email address on your account. It expires after 5 minutes and works once. If your account signs in with Google and has no password, we send a short note saying so instead. If you didn't ask for a reset, you can ignore either email.",
             "Supplier Centre: a six-digit code to confirm your email address when you register, password reset codes, and an email when we change the status of your application or reply to it.",
           ],

@@ -153,8 +153,12 @@ test("the Privacy Policy says what notifications collect, who delivers them, wha
   assert.match(text, /A record of the product suggestions sent to you: 180 days/);
   assert.match(text, /We do not show other companies' advertising, and we do not sell your information\./);
   assert.doesNotMatch(text, /never advertising or promotions/, "the promise the suggestions would break is gone with them");
-  assert.equal(PRIVACY_POLICY.updated, "17 December 2026");
-  assert.match(raw("src/app/sitemap.ts"), /legal: '2026-12-17'/);
+  // Upstash (2026-12-05): it holds the updates waiting for the one email, and a supplier's last decision email, not
+  // only the request counts it was first listed for.
+  assert.match(text, /Upstash counts requests from each connection, to stop misuse\. It also holds an update on your request until it is emailed, usually about a minute, so that updates close together reach you in one email, and keeps the last status and reply emailed about each Supplier Centre application, so that the same email is never sent twice\./);
+  assert.match(text, /Updates made within a minute of each other come together in one email\./);
+  // Dated no earlier than this line (later changes move it on); site-legal.test.mjs holds the sitemap to the newest.
+  assert.ok(Date.parse(`${PRIVACY_POLICY.updated} UTC`) >= Date.parse("5 December 2026 UTC"), PRIVACY_POLICY.updated);
 });
 
 test("product suggestions: the cron's own door and time, the catalogue's own filters, a record before each send", async () => {
