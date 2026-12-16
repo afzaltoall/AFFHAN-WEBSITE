@@ -120,7 +120,7 @@ export function TripNavLink({ lock }: { lock: TripLockView }) {
     <Link
       href="/free-china-trip/"
       onClick={shut ? undefined : openTrip}
-      aria-label={showLock ? "Free China Trip, opening soon" : "Free China Trip"}
+      aria-label={showLock ? "Free China Trip, opening soon" : "Free China Trip Winners"}
       className="group relative flex items-center gap-2 rounded-full border border-red-200/70 bg-[linear-gradient(100deg,#fff4f2,#fff6ec_55%,#fffbeb)] py-1 pl-1 pr-3.5 shadow-[0_8px_18px_-14px_rgba(200,30,30,0.9)] transition-[border-color,box-shadow,translate] duration-200 hover:-translate-y-px hover:border-red-300 hover:shadow-[0_12px_24px_-14px_rgba(200,30,30,0.95)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
     >
       <span className="relative block h-[30px] w-[30px] shrink-0">
@@ -138,7 +138,7 @@ export function TripNavLink({ lock }: { lock: TripLockView }) {
           <Lock className="h-[9px] w-[9px] text-amber-300" strokeWidth={3} />
         </span>
       </span>
-      <span className="whitespace-nowrap text-[13.5px] font-semibold tracking-wide text-slate-800">Free China Trip</span>
+      <span className="whitespace-nowrap text-[13.5px] font-semibold tracking-wide text-slate-800">Free China Trip Winners</span>
       {showLock && (
         <span
           aria-hidden
@@ -175,7 +175,7 @@ export function TripDrawerLink({ lock, onClose }: { lock: TripLockView; onClose:
       {/* "Opening soon" under the name, as the Login row's line sits under its own: beside it, on a phone, it
           pushed the name onto two lines. */}
       <span className="min-w-0 flex-1 text-left">
-        <span className="block">Free China Trip</span>
+        <span className="block">Free China Trip Winners</span>
         {lock.known && lock.locked && (
           <span className="mt-0.5 flex items-center gap-1 text-[12px] font-semibold text-amber-700">
             <Lock aria-hidden className="h-3 w-3" strokeWidth={2.75} />
