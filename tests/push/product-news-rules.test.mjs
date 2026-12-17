@@ -41,29 +41,29 @@ test("the top three, products with no category left out, ties in a fixed order",
   assert.deepEqual(rankCategories([]), []);
 });
 
-test("four a day, at four times in India, never two within the gap", () => {
-  assert.equal(PER_DAY, 4);
-  assert.deepEqual([...SLOTS_IST], ["10:00", "13:00", "17:00", "20:00"]);
+test("three a day, at three times in India, never two within the gap", () => {
+  assert.equal(PER_DAY, 3);
+  assert.deepEqual([...SLOTS_IST], ["10:00", "14:00", "20:00"]);
   const at = (iso) => new Date(iso);
   const now = at("2026-12-17T14:30:00Z"); // 20:00 in India
   assert.equal(isDue([], now), true, "never sent one");
   assert.equal(isDue([at("2026-12-17T13:00:00Z")], now), false, "90 minutes ago: not yet");
   assert.equal(isDue([at("2026-12-17T11:30:00Z")], now), true, "17:00's, three hours ago");
-  const three = [at("2026-12-17T04:30:00Z"), at("2026-12-17T07:30:00Z"), at("2026-12-17T11:30:00Z")];
-  assert.equal(isDue(three, now), true, "the day's fourth");
-  assert.equal(isDue([...three, at("2026-12-17T01:00:00Z")], now), false, "four today already (06:30 India counts as today)");
+  const two = [at("2026-12-17T04:30:00Z"), at("2026-12-17T08:30:00Z")];
+  assert.equal(isDue(two, now), true, "the day's third");
+  assert.equal(isDue([...two, at("2026-12-17T01:00:00Z")], now), false, "three today already (06:30 India counts as today)");
   // Yesterday evening in India is not today, though it is the same UTC date.
   assert.equal(istDay(at("2026-12-16T18:29:00Z")), "2026-12-16");
   assert.equal(istDay(at("2026-12-16T18:31:00Z")), "2026-12-17");
-  // The four slots are three hours or more apart, so the gap never holds back a slot's run.
+  // The three slots are four hours or more apart, so the gap never holds back a slot's run.
   assert.ok(MIN_GAP_MINUTES < 180 && MIN_GAP_MINUTES >= 120);
 });
 
 test("the kinds take turns, and the next one is tried when one has nothing", () => {
-  const firsts = (from) => [0, 1, 2, 3].map((i) => kindOrder(from + i, true)[0]);
-  assert.deepEqual(firsts(0), ["similar", "trending", "liked", "discover"], "day one");
-  assert.deepEqual(firsts(4), ["trending", "liked", "discover", "similar"], "day two: each time of day another kind");
-  for (let day = 0; day < 8; day++) assert.equal(new Set(firsts(day * 4)).size, 4, "never the same kind twice in a day");
+  const firsts = (from) => [0, 1, 2].map((i) => kindOrder(from + i, true)[0]);
+  assert.deepEqual(firsts(0), ["similar", "trending", "liked"], "day one");
+  assert.deepEqual(firsts(3), ["discover", "similar", "trending"], "day two starts where day one stopped: every kind comes round");
+  for (let day = 0; day < 8; day++) assert.equal(new Set(firsts(day * 3)).size, 3, "never the same kind twice in a day");
   for (let n = 0; n < 10; n++) assert.equal(new Set(kindOrder(n, true)).size, 4, "every kind, once");
   assert.deepEqual(kindOrder(0, false), ["trending", "discover"], "nothing to go on: trending and new categories only");
   assert.deepEqual(kindOrder(1, false), ["discover", "trending"]);

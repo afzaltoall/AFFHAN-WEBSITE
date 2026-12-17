@@ -7,7 +7,7 @@
  *
  * 2026-12-17 (the owner, over a welding clamp and table-tennis glue sent as "Sports Accessories": "romba weak ...
  * catgeoy products different similar all mixed up trending products user partha products pakadha products avanga most
- * ta virumbura products ... per day 3 or 4"): up to four a day, at four times (SLOTS_IST), each of a kind in turn:
+ * ta virumbura products ... per day 3 or 4"; then "per day 3"): up to three a day, at three times (SLOTS_IST), each of a kind in turn:
  *
  *   similar   a product like one they opened, saved or asked about: its own category (then the categories beside it),
  *             the most words of its name in common, never the same product under another id;
@@ -24,8 +24,8 @@
 
 export type NewsKind = "similar" | "liked" | "trending" | "discover";
 
-/** When the day's suggestions go, in India: 10:00, 13:00, 17:00, 20:00 (vercel.json runs the cron at these). */
-export const SLOTS_IST = ["10:00", "13:00", "17:00", "20:00"] as const;
+/** When the day's suggestions go, in India: 10:00, 14:00, 20:00 (vercel.json runs the cron at these). */
+export const SLOTS_IST = ["10:00", "14:00", "20:00"] as const;
 export const PER_DAY = SLOTS_IST.length;
 /** Never two closer than this (a slot's run repeated, or two at once). */
 export const MIN_GAP_MINUTES = 150;
@@ -109,8 +109,8 @@ export function isDue(sentAt: readonly Date[], now: Date): boolean {
  */
 export function kindOrder(count: number, hasSignals: boolean): NewsKind[] {
   const all: NewsKind[] = hasSignals ? ["similar", "trending", "liked", "discover"] : ["trending", "discover"];
-  // Four a day: a day's four are each a different kind, and the next day's start one further on.
-  const first = (count + Math.floor(count / PER_DAY)) % all.length;
+  // Three a day of four kinds: a day's three are each a different kind, and the next day's start where it stopped.
+  const first = count % all.length;
   return [...all.slice(first), ...all.slice(0, first)];
 }
 

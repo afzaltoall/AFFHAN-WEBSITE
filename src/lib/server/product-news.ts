@@ -30,7 +30,7 @@ import { ANDROID_PRODUCTS_CHANNEL, fcmConfigured, sendPush } from "@/lib/server/
 import { forgetPushTokens, pushTokensOf } from "@/lib/server/push-devices";
 
 /**
- * Each run of product suggestions (/api/cron/product-news/, four times a day; the rules are lib/product-news-rules.ts):
+ * Each run of product suggestions (/api/cron/product-news/, three times a day; the rules are lib/product-news-rules.ts):
  * every customer with a phone signed up for notifications and due one gets a product of the kind whose turn it is
  * (similar, liked, trending, discover; the next kind when that one has nothing), with its picture, name and why, on the
  * app's "Products for you" channel; a tap opens the product.
@@ -224,7 +224,7 @@ export async function runProductNews(opts: { now?: Date; dryRun?: boolean; budge
           body: text.body,
           image,
           data: { kind: "product", productId: String(choice.id) },
-          // Each its own notification: four a day stack, never replace one another.
+          // Each its own notification: the day's stack, never replace one another.
           tag: `product-${choice.id}`,
           channel: ANDROID_PRODUCTS_CHANNEL,
           priority: "NORMAL",

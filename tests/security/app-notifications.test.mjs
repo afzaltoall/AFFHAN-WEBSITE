@@ -143,9 +143,9 @@ test("the Privacy Policy says what notifications collect, who delivers them, wha
   assert.match(text, /Firebase Cloud Messaging/);
   assert.match(text, /A phone's notification address: until you sign out of the app on it, turn its notifications off, or delete your account\./);
   assert.match(text, /the notification addresses of your phones and browsers, and the record of product suggestions sent to you/);
-  // Product suggestions (2026-12-04; up to four a day since 2026-12-17): what they use, how often, what they show, and
+  // Product suggestions (2026-12-04; up to three a day since 2026-12-17): what they use, how often, what they show, and
   // how to turn them off alone.
-  assert.match(text, /at most four a day: some like the products you have opened, saved or asked about in your account/);
+  assert.match(text, /at most three a day: some like the products you have opened, saved or asked about in your account/);
   assert.match(text, /customers are opening and asking about most these days \(counted together, never who\)/);
   assert.match(text, /never a price/);
   assert.match(text, /What you type in the search box is not used: it stays on your phone\./);
@@ -162,7 +162,7 @@ test("product suggestions: the cron's own door and time, the catalogue's own fil
   assert.match(route, /const refused = refuseUnlessCron\(request\);\s*if \(refused\) return refused;/);
   assert.match(route, /export const maxDuration = 300;/);
   const cron = JSON.parse(raw("vercel.json")).crons.find((c) => c.path === "/api/cron/product-news/");
-  assert.equal(cron?.schedule, "30 4,7,11,14 * * *", "10:00, 13:00, 17:00 and 20:00 in India");
+  assert.equal(cron?.schedule, "30 4,8,14 * * *", "10:00, 14:00 and 20:00 in India");
 
   const news = read("src/lib/server/product-news.ts");
   // As the catalogue shows them: no blocked category, no blocked name, no blocked product, a picture.
@@ -178,7 +178,7 @@ test("product suggestions: the cron's own door and time, the catalogue's own fil
   assert.equal((news.match(/\$\{SHOWN\}/g) ?? []).length, 2, "the trending and similar queries");
   assert.match(news, /trendingRows\.filter\(shown\)/);
   assert.match(news, /popularPool: Pick\[\] = [\s\S]*?\.filter\(shown\)/);
-  // Recorded first, only by the run that finds none within the gap and fewer than the day's four; given back when
+  // Recorded first, only by the run that finds none within the gap and fewer than the day's three; given back when
   // nothing reached a phone.
   assert.match(news, /WHERE NOT EXISTS \(\s*SELECT 1 FROM "ProductNotice" WHERE "userId" = \$\{userId\} AND "sentAt" > now\(\) - make_interval\(mins => \$\{MIN_GAP_MINUTES\}::int\)/);
   assert.match(news, /\) < \$\{PER_DAY\}/);
