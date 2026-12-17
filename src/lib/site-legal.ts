@@ -61,7 +61,7 @@ export const PRIVACY_POLICY: LegalDocument = {
   slug: "privacy",
   title: "Privacy Policy",
   path: "/privacy-policy/",
-  updated: "4 December 2026",
+  updated: "17 December 2026",
   lead: "Learn about how we collect, use, and protect your personal information",
   sections: [
     {
@@ -126,7 +126,7 @@ export const PRIVACY_POLICY: LegalDocument = {
           list: [
             "To reply to your requests by phone, WhatsApp or email, find suppliers, prepare quotations and arrange shipping.",
             "To run your account: signing you in, and showing your requests, their status and your saved products.",
-            "In the app, if you allow notifications: to tell you when our team updates one of your requests, and to suggest products from the categories you have looked at, saved or asked about.",
+            "In the app, if you allow notifications: to tell you when our team updates one of your requests, and to suggest products: like the ones you have looked at, saved or asked about, from their categories, popular with other customers, or from categories you have not looked at yet.",
             { text: "On the website, if you allow notifications in your browser: to tell you when our team updates one of your requests.", only: "web" },
             "To review supplier applications and to find suppliers for our customers' requests.",
             "To send the emails described below.",
@@ -183,7 +183,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         { p: "These emails come from noreply@mail.affhan.com and are sent through Brevo. Brevo may record anonymously whether an email was opened or a link was clicked. This is not linked to you or your account. If an email to your address bounces permanently, or you mark one of ours as spam, we stop emailing that address. You can reply to any of our emails; replies go to info@affhan.com." },
         { h: "Notifications in the app" },
         { p: "If you allow notifications, the app tells you when our team checks, confirms or closes one of your requests, or writes to you about it." },
-        { p: "It also suggests a product now and then, at most once every two days: one from the categories of the products you have opened, saved or asked about in your account, or, until there are some, a popular one. A suggestion shows the product's picture and name, never a price, and opens the product in the app. What you type in the search box is not used: it stays on your phone." },
+        { p: "It also suggests products, at most four a day: some like the products you have opened, saved or asked about in your account, some from their categories, some that customers are opening and asking about most these days (counted together, never who), and some from categories you have not looked at yet; until you have opened, saved or asked about any, only popular ones. A suggestion shows the product's picture and name, never a price, and opens the product in the app. What you type in the search box is not used: it stays on your phone." },
         { p: "You can turn off product suggestions on their own (in the app, Settings, then Product suggestions), and keep the request updates, or turn off all notifications in your phone's settings." },
         { h: "Notifications in your browser", only: "web" },
         {

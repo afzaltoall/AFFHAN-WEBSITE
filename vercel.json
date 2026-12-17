@@ -10,7 +10,7 @@
     },
     {
       "path": "/api/cron/product-news/",
-      "schedule": "30 13 * * *"
+      "schedule": "30 4,7,11,14 * * *"
     }
   ]
 }

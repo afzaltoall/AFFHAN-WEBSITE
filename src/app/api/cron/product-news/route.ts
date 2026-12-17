@@ -7,13 +7,14 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
 /**
- * The day's product suggestions in the app's notifications (lib/server/product-news.ts; the owner, 2026-12-04):
- * every customer with a phone signed up, due one (two days since the last when matched to them, three when popular)
- * and with one to give, gets a product from the categories they opened, saved or asked about, or a popular one.
+ * Product suggestions in the app's notifications (lib/server/product-news.ts; the owner, 2026-12-04, and since
+ * 2026-12-17 up to four a day): every customer with a phone signed up and due one gets the next of a mix of kinds:
+ * similar to what they opened, saved or asked about; from the categories they care about; trending; and a category
+ * they have not looked at yet.
  *
- * WHO CALLS THIS. Vercel's cron, once a day at 13:30 UTC, 19:00 in India (vercel.json), with the bearer token it sends
- * itself. Two calls at once are safe: a suggestion is recorded before it is sent, and only by the run that finds none
- * within the gap.
+ * WHO CALLS THIS. Vercel's cron, at 04:30, 07:30, 11:30 and 14:30 UTC: 10:00, 13:00, 17:00 and 20:00 in India
+ * (vercel.json), with the bearer token it sends itself. Two calls at once are safe: a suggestion is recorded before it
+ * is sent, and only by the run that finds none within the gap and fewer than the day's four.
  *
  *   GET /api/cron/product-news/          (the trailing slash: the site redirects without it, and the cron does not follow)
  *   Authorization: Bearer $CRON_SECRET
