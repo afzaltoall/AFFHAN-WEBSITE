@@ -210,7 +210,7 @@ export const PRIVACY_POLICY: LegalDocument = {
           list: [
             "Your account's name, email address, phone number and picture, so that pages show you are signed in straight away. They are cleared when you sign out.",
             "Your recent searches, so that the search box can suggest them again. They stay on your device.",
-            { text: "Small settings, such as whether the Free China Business Trip film plays sound.", only: "web" },
+            { text: "Small settings, such as whether the Free China Business Trip film plays sound, and whether you turned off the snow on the homepage.", only: "web" },
             {
               text: "If you allow notifications, a small script (a service worker) that shows them, and your browser's subscription for them. Blocking notifications for affhan.com in your browser removes the subscription.",
               only: "web",

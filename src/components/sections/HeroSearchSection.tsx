@@ -7,6 +7,7 @@ import { TrustBadges } from "@/components/ui/TrustBadges";
 import { SearchAssistPanel, usePanelFit, useSearchAssist } from "@/components/search/SearchAssist";
 import { QuickLinkPill } from "@/components/ui/QuickLinkPill";
 import { ImageSearchButton, OPEN_PHOTO_SEARCH } from "@/components/ui/ImageSearchButton";
+import { CHRISTMAS_SNOW } from "@/lib/christmas";
 
 /**
  * Only the fields the shortcut row reads.
@@ -164,6 +165,11 @@ export function HeroSearchSection({ categories = [] }: { categories?: SearchShor
               <span className="max-sm:sr-only">Search</span>
             </button>
           </form>
+          {/* At Christmas the snow settles on the pill: an empty box over it, which holds the cap's canvas while it
+              snows (components/snow, lib/christmas.ts). After the form, so the cap's foot lies over the pill's edge. */}
+          {CHRISTMAS_SNOW && (
+            <span data-snow-ledge="" data-snow-max="16" aria-hidden="true" className="pointer-events-none absolute inset-0" />
+          )}
 
           {isFocused && (
             <div style={{ maxHeight: panelHeight }} className="absolute top-full left-0 right-0 z-50 mt-3 max-h-[72dvh] overflow-y-auto overscroll-contain rounded-2xl border border-slate-100 bg-white p-3 shadow-2xl custom-scrollbar sm:p-3.5">

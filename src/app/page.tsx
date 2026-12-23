@@ -8,6 +8,7 @@ import { ProductRailSection } from "@/components/sections/ProductRailSection";
 import { TradesSection } from "@/components/sections/TradesSection";
 import { MoreToExploreSection } from "@/components/sections/MoreToExploreSection";
 import { WhenNear } from "@/components/ui/SizedPicture";
+import { HomeSnow } from "@/components/snow/HomeSnow";
 import { GET as getCategories } from "@/app/api/categories/route";
 import { getHeroFeed } from "@/lib/products";
 import {
@@ -283,6 +284,8 @@ export default async function Home() {
       </div>
       {/* On a phone too: the homepage and About Us keep the footer there (FooterSection). */}
       <FooterSection phone />
+      {/* Christmas snow, the homepage's only (lib/christmas.ts): it starts once the page has loaded and gone quiet. */}
+      <HomeSnow />
     </main>
   );
 }
