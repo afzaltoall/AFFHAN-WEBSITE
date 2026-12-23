@@ -336,6 +336,10 @@ The tree is 3 levels: **17 L1 / 140 L2 / 543 L3**. CJ attaches products only to 
 - **Off:** never under "reduce motion" or Save-Data. `CHRISTMAS_SNOW` in `lib/christmas.ts` turns it off for everyone. It starts no more after 6 January 2027 in India (`SNOW_UNTIL`, as the owner was told), and an open page stops at that moment. The ❄ button at the bottom left (above the tabs on a phone) turns it off and on for the visitor. The choice is kept as `affhan:snow` = "off" in localStorage, which the Privacy Policy names ("Small settings … whether you turned off the snow on the homepage"). The button lets it melt away; leaving the homepage takes it at once.
 - Tests: `tests/security/home-snow.test.mjs`. Checked in headless Edge on a production build: 26 checks covering the start after load, the cost, clicks through the snow, the button and its memory, leaving the page, reduce motion and the phone.
 
+## Roboto is our own file (2026-12-23)
+
+- Google began listing some of Roboto's alphabets at addresses carrying "&" (`fonts.gstatic.com/l/font?kit=…&skey=…`), which next/font/google in Next 16.3.8 cannot read, so every build stopped ("next/font/google queries have exactly one entry"). The other eight Google families still build. `src/components/mobile/roboto.ts` now loads `roboto-latin.woff2` with next/font/local: Google's own Latin file (the variable Roboto, SIL OFL 1.1), as before Latin only, swap, weights 400–700. My AFFHAN's phone pages, the Supplier Centre and the cargo sheet use it.
+
 ## What works — don't touch unless asked
 
 - Email through Brevo, and the daily refresh
