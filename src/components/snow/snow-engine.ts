@@ -1,14 +1,17 @@
 /**
  * The homepage's snow at Christmas (the owner, 2026-12-23, over claude.ai's snowfall: "indha maari pana mudiyumaa",
  * then "homepage la panu first", with a picture of it: flakes falling, a deep cap on the box, drifts along the foot
- * of the screen, the pointer melting it). HomeSnow loads this once the page has loaded and gone quiet, so none of it
- * is on the way of the first paint, and turns it off (lib/christmas.ts).
+ * of the screen, the pointer melting it). On 2026-12-25, beside claude.ai's again: "snows kammi eruku ... veru
+ * search bar la viludhu ... semmaya eruku": more and larger flakes, a cap on every box of the hero, big dunes.
+ * HomeSnow loads this once the page has loaded and gone quiet, so none of it is on the way of the first paint, and
+ * turns it off (lib/christmas.ts).
  *
  * Three kinds of canvas, none of them taking a press (pointer-events: none):
  *  - the flakes, over the page and under the bar (fixed, z-index 65: over the hero's search, z-index 60, under
  *    the categories panel, 70, and every popup);
- *  - a cap on each ledge: an empty `data-snow-ledge` span laid over a box (the hero's search) holds its canvas,
- *    so the cap scrolls with the box at the compositor's pace. A canvas over the whole screen, redrawn each
+ *  - a cap on each ledge: an empty `data-snow-ledge` span laid over a box (the hero's search and its two links,
+ *    the categories panel, every product card) holds its canvas, so the cap scrolls with the box at the
+ *    compositor's pace; boxes that come later are found every 1.5 s. A canvas over the whole screen, redrawn each
  *    frame, would trail every scroll by a frame;
  *  - the drift along the foot of the screen (fixed, z-index 45, under the floating buttons), which sinks out of
  *    the way as the page is scrolled and rises again at its top.
@@ -72,6 +75,8 @@ type Pile = {
   left: number;
   top: number;
   shown: boolean;
+  /** The snow's colour down its depth, made once per layout: made at every draw of every cap it was garbage. */
+  fall: CanvasGradient | null;
   /** The silhouette, drawn small: drawn back large it is the soft shadow round the snow. */
   halo: HTMLCanvasElement;
   hctx: CanvasRenderingContext2D;
@@ -79,12 +84,14 @@ type Pile = {
   growAt: number;
   growFor: number;
   grown: number;
+  /** When it was last drawn (ms): drawn again at most every 33 ms (the drift every 50), however often snow lands. */
+  drawnAt: number;
 };
 
 const TAU = Math.PI * 2;
 /** The crisp flakes' radii (CSS px), then the two soft near ones'. */
-const RADII = [0.8, 1.1, 1.45, 1.8, 2.2, 2.7, 3.3];
-const SOFT = [4.2, 5.4];
+const RADII = [0.95, 1.3, 1.7, 2.15, 2.65, 3.25, 3.95];
+const SOFT = [5.2, 6.8];
 /** How fast warmth melts snow, px of depth a second. */
 const MELT = 150;
 /** The ledge's canvas: room either side of the box, above the deepest snow, and below the box's top edge. */
@@ -109,7 +116,7 @@ function canvasFor(kind: string, style: Record<string, string>): HTMLCanvasEleme
 /** One flake, drawn once: white, lit from the upper left, with a soft blue-grey shade under it so it shows on white. */
 function flakeSprite(r: number, soft: boolean, dpr: number): HTMLCanvasElement {
   const R = r * dpr;
-  const pad = (soft ? 2 : 2.6) * dpr;
+  const pad = soft ? 2 * dpr : R * 1.3 + 2.4 * dpr;
   const size = Math.ceil((R + pad) * 2);
   const c = document.createElement("canvas");
   c.width = c.height = size;
@@ -118,8 +125,8 @@ function flakeSprite(r: number, soft: boolean, dpr: number): HTMLCanvasElement {
   const m = size / 2;
   if (soft) {
     const shade = g.createRadialGradient(m, m + 0.3 * R, 0, m, m + 0.3 * R, R * 1.18);
-    shade.addColorStop(0, "rgba(70,96,128,0.17)");
-    shade.addColorStop(0.7, "rgba(70,96,128,0.10)");
+    shade.addColorStop(0, "rgba(62,88,122,0.24)");
+    shade.addColorStop(0.7, "rgba(62,88,122,0.14)");
     shade.addColorStop(1, "rgba(70,96,128,0)");
     g.fillStyle = shade;
     g.fillRect(0, 0, size, size);
@@ -131,17 +138,20 @@ function flakeSprite(r: number, soft: boolean, dpr: number): HTMLCanvasElement {
     g.fillRect(0, 0, size, size);
     return c;
   }
-  const reach = R + pad * 0.85;
-  const shade = g.createRadialGradient(m, m + 0.4 * R, 0, m, m + 0.4 * R, reach);
-  shade.addColorStop(0, "rgba(62,88,120,0.34)");
-  shade.addColorStop(Math.min(0.95, R / reach), "rgba(62,88,120,0.24)");
-  shade.addColorStop(1, "rgba(62,88,120,0)");
-  g.fillStyle = shade;
-  g.fillRect(0, 0, size, size);
-  const body = g.createRadialGradient(m - 0.3 * R, m - 0.35 * R, 0, m - 0.3 * R, m - 0.35 * R, R * 1.35);
+  // A soft shadow under it, never a ring round it: ringed, a large flake read as a soap bubble (2026-12-25).
+  g.save();
+  g.shadowColor = "rgba(52,78,112,0.5)";
+  g.shadowBlur = Math.max(1.2 * dpr, R * 0.95);
+  g.shadowOffsetY = R * 0.42;
+  g.fillStyle = "#ffffff";
+  g.beginPath();
+  g.arc(m, m, R * 0.94, 0, TAU);
+  g.fill();
+  g.restore();
+  const body = g.createRadialGradient(m - 0.32 * R, m - 0.38 * R, 0, m, m, R);
   body.addColorStop(0, "#ffffff");
-  body.addColorStop(0.55, "#ffffff");
-  body.addColorStop(1, "#d9e3ed");
+  body.addColorStop(0.62, "#fdfeff");
+  body.addColorStop(1, "#d6e2ee");
   g.fillStyle = body;
   g.beginPath();
   g.arc(m, m, R, 0, TAU);
@@ -195,7 +205,8 @@ export function startSnow({ phone }: { phone: boolean }): SnowHandle {
   if (!fctx) return nothing;
   document.body.appendChild(flakesCanvas);
 
-  const fdpr = Math.min(window.devicePixelRatio || 1, phone ? 1.5 : 2);
+  // The flakes are soft dots: drawn at 1.25 px a CSS px on a computer they look the same and cost a third less.
+  const fdpr = Math.min(window.devicePixelRatio || 1, phone ? 1.5 : 1.25);
   const pdpr = Math.min(window.devicePixelRatio || 1, 2);
   const sprites = [...RADII.map((r) => flakeSprite(r, false, fdpr)), ...SOFT.map((r) => flakeSprite(r, true, fdpr))];
   const grain = grainTile();
@@ -214,30 +225,30 @@ export function startSnow({ phone }: { phone: boolean }): SnowHandle {
   // ---- the flakes
   const lowEnd = (navigator.hardwareConcurrency || 8) <= 4;
   const count = () => {
-    const n = phone ? (vw * vh) / 8500 : (vw * vh) / 9500;
-    const [lo, hi] = phone ? [26, lowEnd ? 40 : 56] : [70, lowEnd ? 120 : 170];
+    const n = phone ? (vw * vh) / 4400 : (vw * vh) / 4600;
+    const [lo, hi] = phone ? [56, lowEnd ? 84 : 118] : [150, lowEnd ? 230 : 340];
     return Math.round(Math.min(hi, Math.max(lo, n)));
   };
   const flakes: Flake[] = [];
   const spawn = (f: Flake, anywhere: boolean) => {
-    const soft = Math.random() < 0.045;
+    const soft = Math.random() < 0.07;
     if (soft) {
       const k = Math.random() < 0.5 ? 0 : 1;
       f.z = 0.93 + Math.random() * 0.07;
       f.r = SOFT[k];
       f.sprite = RADII.length + k;
-      f.vy = 62 + Math.random() * 24;
-      f.a = 0.55;
+      f.vy = 64 + Math.random() * 26;
+      f.a = 0.62;
     } else {
-      const z = Math.pow(Math.random(), 1.35) * 0.9;
+      const z = Math.pow(Math.random(), 1.12) * 0.9;
       let k = 0;
-      const want = 0.8 + z * 2.8;
+      const want = 0.95 + z * 3.3;
       while (k < RADII.length - 1 && RADII[k + 1] <= want) k++;
       f.z = z;
       f.r = RADII[k];
       f.sprite = k;
-      f.vy = 15 + z * 44 + Math.random() * 7;
-      f.a = 0.5 + z * 0.5;
+      f.vy = 18 + z * 48 + Math.random() * 8;
+      f.a = 0.64 + z * 0.36;
     }
     f.sway = 3 + f.z * 13 + Math.random() * 4;
     f.swayRate = 0.5 + Math.random() * 0.7;
@@ -288,11 +299,13 @@ export function startSnow({ phone }: { phone: boolean }): SnowHandle {
       left: 0,
       top: 0,
       shown: false,
+      fall: null,
       halo,
       hctx,
       growAt: 0,
       growFor: 1,
       grown: 0,
+      drawnAt: -1e9,
     };
   };
   const sizeCanvas = (p: Pile, w: number, h: number) => {
@@ -303,6 +316,7 @@ export function startSnow({ phone }: { phone: boolean }): SnowHandle {
     p.canvas.style.width = `${w}px`;
     p.canvas.style.height = `${h}px`;
     p.grain = p.ctx.createPattern(grain, "repeat");
+    p.fall = null;
     p.grain?.setTransform(new DOMMatrix([1 / pdpr, 0, 0, 1 / pdpr, 0, 0]));
     p.halo.width = Math.ceil(w / 5) + 4;
     p.halo.height = Math.ceil(h / 5) + 4;
@@ -346,27 +360,28 @@ export function startSnow({ phone }: { phone: boolean }): SnowHandle {
       p.under[i] = boxTop + 0.5 + Math.min(dip, 6);
       const d = Math.min(fromEnd - 1, end) / end;
       const pillow = Math.sqrt(Math.max(0, 1 - (1 - d) ** 2));
-      p.rest[i] = deepest * pillow * (0.8 + 0.2 * wave(x / bw));
+      p.rest[i] = deepest * pillow * (0.72 + 0.28 * wave(x / Math.min(bw, 240)));
       p.most[i] = Math.min(deepest * 1.12, p.rest[i] * 1.1 + 1.5 * pillow);
     }
     p.deep = deepest;
   };
 
-  // The drift along the foot of the screen: high at the sides, low in the middle where the page is read, in dunes.
+  // The drift along the foot of the screen in big rolling dunes, as claude.ai's (the owner, 2026-12-25: "claude chat
+  // paaru nala eurku semmaya eruku"): high at the sides, a valley in the middle where the page is read, hills between.
+  // It covers the foot of the products in view, so it sinks away the moment the page moves (`sink`); a uniform band
+  // this deep read as a wall (2026-12-23), so its depth swings between hill and valley.
   const layGround = (p: Pile) => {
-    // At its sides; it covers the foot of the products in view, so no more than this (83 px on a 926 px screen read
-    // as a wall).
-    const deepest = phone ? Math.min(34, Math.max(22, vh * 0.04)) : Math.min(68, Math.max(40, vh * 0.065));
+    const deepest = phone ? Math.min(58, Math.max(34, vh * 0.066)) : Math.min(126, Math.max(72, vh * 0.12));
     sizeCanvas(p, vw, Math.ceil(deepest * 1.16 + HEADROOM));
     p.step = 4;
     columns(p, Math.ceil(vw / p.step) + 1);
     p.x0 = 0;
-    const wave = waves(3);
+    const wave = waves(4);
     for (let i = 0; i < p.n; i++) {
       const u = (i * p.step) / vw;
-      const sides = 0.34 + 0.66 * Math.pow(Math.abs(2 * u - 1), 1.5);
+      const sides = 0.24 + 0.76 * Math.pow(Math.abs(2 * u - 1), 1.6);
       p.under[i] = p.h + 1;
-      p.rest[i] = deepest * Math.min(1, Math.max(0.12, sides * (0.78 + 0.22 * wave(u))));
+      p.rest[i] = deepest * Math.min(1, Math.max(0.15, sides * (0.64 + 0.36 * wave(u * 1.3))));
       p.most[i] = Math.min(deepest * 1.12, p.rest[i] * 1.12 + 2);
     }
     p.deep = deepest;
@@ -374,16 +389,54 @@ export function startSnow({ phone }: { phone: boolean }): SnowHandle {
   };
 
   const start = performance.now();
-  for (const el of document.querySelectorAll<HTMLElement>("[data-snow-ledge]")) {
+  // A cap on every ledge: the hero's search and its two links, the categories panel, each product card. Snow on the
+  // search alone read as too little (the owner, 2026-12-25: "veru search bar la viludhu").
+  const addLedge = (el: HTMLElement, at: number, grow: number) => {
     const c = canvasFor("ledge", {});
     const p = pileFor(c, el);
-    if (!p) continue;
+    if (!p) return;
     el.appendChild(c);
     layLedge(p);
-    p.growAt = 0.35;
-    p.growFor = 2.2;
+    p.growAt = at;
+    p.growFor = grow;
     piles.push(p);
-  }
+  };
+  // Only the boxes on or near the screen get their cap at once; the rest as the page comes to them (looked for every
+  // half second), so the snow never makes sixty canvases in one go.
+  const near = (el: HTMLElement) => {
+    const b = el.getBoundingClientRect();
+    return b.width > 0 && b.bottom > -vh * 0.5 && b.top < vh * 1.8;
+  };
+  // Even those three a frame, never all in one: thirty canvases made in one frame were a long task.
+  const pending = new Set<HTMLElement>(document.querySelectorAll<HTMLElement>("[data-snow-ledge]"));
+  // Boxes that come later (more products) get theirs as they come, and those taken away lose theirs.
+  let scanned = 0;
+  let looked = -1;
+  let found = true;
+  const rescan = () => {
+    for (let k = piles.length - 1; k >= 0; k--) {
+      const p = piles[k];
+      if (p.ledge && !p.ledge.isConnected) {
+        p.canvas.remove();
+        piles.splice(k, 1);
+      }
+    }
+    for (const el of document.querySelectorAll<HTMLElement>("[data-snow-ledge]")) {
+      if (!pending.has(el) && !piles.some((p) => p.ledge === el)) pending.add(el);
+    }
+  };
+  const lookAround = (t: number) => {
+    let made = 0;
+    for (const el of pending) {
+      if (!el.isConnected) pending.delete(el);
+      else if (made < 3 && near(el)) {
+        pending.delete(el);
+        addLedge(el, Math.max(0.35, t), t < 3 ? 2.2 : 1.6);
+        made++;
+      }
+    }
+    return made > 0;
+  };
   const groundCanvas = canvasFor("ground", {
     position: "fixed",
     left: "0",
@@ -424,12 +477,10 @@ export function startSnow({ phone }: { phone: boolean }): SnowHandle {
     ctx.globalCompositeOperation = "source-over";
     ctx.globalAlpha = 1;
     ctx.clearRect(0, 0, p.canvas.width, p.canvas.height);
-    let high = Infinity;
     let low = -Infinity;
     let any = false;
     for (let i = 0; i < p.n; i++) {
       if (p.depth[i] > 0.25) any = true;
-      high = Math.min(high, p.under[i] - p.depth[i]);
       low = Math.max(low, p.under[i]);
     }
     if (!any) return;
@@ -437,12 +488,15 @@ export function startSnow({ phone }: { phone: boolean }): SnowHandle {
 
     // The snow: white where the sky lights it, cooling only near its foot.
     body(ctx, p, 0, 0);
-    const fall = ctx.createLinearGradient(0, Math.min(high, low - p.deep), 0, low);
-    fall.addColorStop(0, "#ffffff");
-    fall.addColorStop(0.35, "#ffffff");
-    fall.addColorStop(0.75, "#edf2f8");
-    fall.addColorStop(1, "#d9e4ef");
-    ctx.fillStyle = fall;
+    if (!p.fall) {
+      const fall = ctx.createLinearGradient(0, low - p.deep * 1.12, 0, low);
+      fall.addColorStop(0, "#ffffff");
+      fall.addColorStop(0.35, "#ffffff");
+      fall.addColorStop(0.75, "#edf2f8");
+      fall.addColorStop(1, "#d9e4ef");
+      p.fall = fall;
+    }
+    ctx.fillStyle = p.fall;
     ctx.fill();
 
     // The light from the upper left: its top stays bright, the face under it a breath cooler. One faint step: three
@@ -502,7 +556,8 @@ export function startSnow({ phone }: { phone: boolean }): SnowHandle {
     h.stroke();
     ctx.globalAlpha = 0.18;
     ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = "high";
+    // Low is enough for a shadow this soft, and costs a fraction of high on a machine drawing without a GPU.
+    ctx.imageSmoothingQuality = "low";
     ctx.drawImage(p.halo, -10, -9, p.halo.width * 5, p.halo.height * 5);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = "source-over";
@@ -643,6 +698,16 @@ export function startSnow({ phone }: { phone: boolean }): SnowHandle {
     last = ms;
     const t = (ms - start) / 1000;
 
+    if (!ending && t - scanned > 1.5) {
+      scanned = t;
+      rescan();
+    }
+    // While it keeps finding boxes near the screen it looks every frame, then every half second.
+    if (!ending && pending.size && (found || t - looked > 0.5)) {
+      looked = t;
+      found = lookAround(t);
+    }
+
     // Where everything is now.
     if (ground) {
       const s = ending ? sink : Math.min(ground.h + 12, Math.max(0, window.scrollY * 1.15));
@@ -668,7 +733,9 @@ export function startSnow({ phone }: { phone: boolean }): SnowHandle {
       p.shown = p.n > 1 && b.width > 0 && b.bottom > -40 && b.top < vh + 40;
     }
 
-    // What has settled.
+    // What has settled. Its drawing has a budget of 6 ms a frame: what is left is drawn the next (as the caps grow in,
+    // fifteen of them drawn in one frame made a long task).
+    const drawFrom = performance.now();
     regrowClock += dt;
     const regrowing = regrowClock >= 1 / 15;
     for (const p of piles) {
@@ -689,8 +756,10 @@ export function startSnow({ phone }: { phone: boolean }): SnowHandle {
         if (regrowing && p.grown >= 1) regrow(p, regrowClock, t);
         if (p.settling) settle(p);
       }
-      if (p.dirty && (p.shown || ending)) {
+      const every = p.grown < 1 ? 66 : p.ledge ? 33 : 50;
+      if (p.dirty && (p.shown || ending) && (ending || ms - p.drawnAt >= every) && performance.now() - drawFrom < 6) {
         p.dirty = false;
+        p.drawnAt = ms;
         draw(p);
       }
     }

@@ -168,7 +168,7 @@ export function HeroSearchSection({ categories = [] }: { categories?: SearchShor
           {/* At Christmas the snow settles on the pill: an empty box over it, which holds the cap's canvas while it
               snows (components/snow, lib/christmas.ts). After the form, so the cap's foot lies over the pill's edge. */}
           {CHRISTMAS_SNOW && (
-            <span data-snow-ledge="" data-snow-max="16" aria-hidden="true" className="pointer-events-none absolute inset-0" />
+            <span data-snow-ledge="" data-snow-max="19" aria-hidden="true" className="pointer-events-none absolute inset-0" />
           )}
 
           {isFocused && (
@@ -195,12 +195,14 @@ export function HeroSearchSection({ categories = [] }: { categories?: SearchShor
           href="/products/"
           icon="/cata.jpg"
           label="Full Catalog"
+          snow={CHRISTMAS_SNOW ? 26 : undefined}
           className="w-full max-w-[11.25rem] justify-center justify-self-end max-[359px]:px-3 lg:col-start-1 lg:row-start-1"
         />
         <QuickLinkPill
           href="/rankings/"
           icon="/top-1.jpg"
           label="Top Ranking"
+          snow={CHRISTMAS_SNOW ? 26 : undefined}
           hoverTextClass="hover:text-amber-600"
           className="w-full max-w-[11.25rem] justify-center justify-self-start max-[359px]:px-3 lg:col-start-3 lg:row-start-1"
         />

@@ -21,6 +21,11 @@ interface QuickLinkPillProps {
   /** Hide the label below sm, keeping just the icon, where space is tight. */
   labelHiddenOnMobile?: boolean;
   className?: string;
+  /**
+   * At Christmas, how deep the snow settles on the pill (components/snow): an empty box over it holds the cap's
+   * canvas. Only the homepage's hero pills pass it.
+   */
+  snow?: number;
 }
 
 export function QuickLinkPill({
@@ -30,11 +35,12 @@ export function QuickLinkPill({
   hoverTextClass = "hover:text-brand-dark",
   labelHiddenOnMobile = false,
   className = "",
+  snow,
 }: QuickLinkPillProps) {
   return (
     <Link
       href={href}
-      className={`inline-flex items-center gap-2 text-sm font-semibold text-slate-700 ${hoverTextClass} liquid-glass-card !rounded-full px-4 py-2.5 shadow-sm hover:shadow transition-all whitespace-nowrap ${className}`}
+      className={`inline-flex items-center gap-2 text-sm font-semibold text-slate-700 ${hoverTextClass} liquid-glass-card !rounded-full px-4 py-2.5 shadow-sm hover:shadow transition-all whitespace-nowrap ${snow ? "relative " : ""}${className}`}
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
@@ -47,6 +53,7 @@ export function QuickLinkPill({
         className="object-contain scale-[1.8] [clip-path:inset(20%)]"
       />
       <span className={labelHiddenOnMobile ? "hidden sm:inline" : undefined}>{label}</span>
+      {snow ? <span data-snow-ledge="" data-snow-max={snow} aria-hidden="true" className="pointer-events-none absolute inset-0" /> : null}
     </Link>
   );
 }

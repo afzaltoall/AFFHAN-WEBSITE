@@ -21,6 +21,7 @@ import { useTripStatus } from "@/components/TripAccess/useTripStatus";
 import { TripLockOverlay } from "@/components/TripAccess/TripLockOverlay";
 import { useTripBannerLock, type TripBannerLock } from "@/components/TripAccess/useTripBannerLock";
 import { TripCall, useOpenTrip } from "@/components/ui/TripCall";
+import { CHRISTMAS_SNOW } from "@/lib/christmas";
 import type { WindowState } from "@/lib/trip-application";
 
 /**
@@ -810,6 +811,10 @@ export function MarketplaceHeroSection({
                 <span className="text-slate-400 group-hover:text-brand font-bold transition-colors">›</span>
               </button>
             </div>
+            {/* At Christmas the snow settles on the panel too (components/snow): an empty box over it holds its cap. */}
+            {CHRISTMAS_SNOW && (
+              <span data-snow-ledge="" data-snow-max="22" data-snow-radius="28" aria-hidden="true" className="pointer-events-none absolute inset-0 z-30" />
+            )}
           </div>
 
           {/* A phone's family, on its way: two cards a row, three rows, the cards' own shape. */}
@@ -844,7 +849,7 @@ export function MarketplaceHeroSection({
                CPU hydration itself finishes at 4.5-6.3s, so the effect runs
                after the first paint no matter when it is scheduled. */
             displayProducts.map((product, idx) => (
-              <div key={idx} className={`col-span-1 flex items-start ${beyondWholeRows(idx, displayProducts.length)}`}>
+              <div key={idx} className={`col-span-1 relative flex items-start ${beyondWholeRows(idx, displayProducts.length)}`}>
                 {/* One priority image. Marking the whole leading row instead
                     was measured and was not better; neither was freezing the
                     leading cards so the LCP image could not be swapped. Both
@@ -852,6 +857,11 @@ export function MarketplaceHeroSection({
                     inside the run-to-run variance, so the simpler code stands.
                     See the note on LCP_STABLE_LEAD in lib/heroPool.ts. */}
                 <ProductCard product={product} onClick={() => setSelectedProduct(product)} priority={idx === 0} eager={idx < 12} />
+                {/* And on every card: snow on the search alone read as too little (the owner, 2026-12-25). Outside the
+                    card, which clips its picture, so the cap can stand on its top edge. */}
+                {CHRISTMAS_SNOW && (
+                  <span data-snow-ledge="" data-snow-max="17" data-snow-radius="28" aria-hidden="true" className="pointer-events-none absolute inset-0" />
+                )}
               </div>
             ))
           )}
