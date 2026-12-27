@@ -61,7 +61,7 @@ export const PRIVACY_POLICY: LegalDocument = {
   slug: "privacy",
   title: "Privacy Policy",
   path: "/privacy-policy/",
-  updated: "23 December 2026",
+  updated: "27 December 2026",
   lead: "Learn about how we collect, use, and protect your personal information",
   sections: [
     {
@@ -222,6 +222,7 @@ export const PRIVACY_POLICY: LegalDocument = {
           list: [
             "Your sign-in, encrypted in your phone's secure storage, so that you stay signed in. If you add accounts with Switch account, each one's sign-in is kept too, until you sign out of it. A sign-in stops working after 30 days.",
             "Your recent searches, so that the search box can suggest them again. They stay on your phone, and you can clear them on the search screen.",
+            "The products you add to your cart, with the quantity, options and note you choose for each, until you send or remove them. The cart stays on your phone, whichever account is signed in, and reaches us only as the quote requests you send from it.",
             "Pictures of the products you look at, kept for a while so that pages open faster.",
             "If you allow notifications, the notification address that Firebase gives your phone.",
             "Signing out removes that account's sign-in from your phone, and uninstalling the app removes everything it stored.",
