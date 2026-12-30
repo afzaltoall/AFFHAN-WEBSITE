@@ -1,6 +1,9 @@
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { getCurrentUser } from "@/lib/session";
+import { authSecretOrNull } from "@/lib/secrets";
+import { instagramCeoKey, instagramCeoPath } from "@/lib/instagram-ceo-token";
 import { instagramBoard, isMissingInstagramTables } from "@/lib/server/instagram-task";
 import { InstagramTaskConsole } from "@/components/admin/InstagramTaskConsole";
 import type { InstagramBoardView } from "@/lib/instagram-task-shared";
@@ -33,5 +36,15 @@ export default async function InstagramTaskPage() {
       </div>
     );
   }
-  return <InstagramTaskConsole board={board} />;
+  return <InstagramTaskConsole board={board} ceoLink={await ceoLink()} />;
+}
+
+/** The CEO's read-only link on this site's own address (production's AUTH_SECRET makes production's key), or null without a secret. */
+async function ceoLink(): Promise<string | null> {
+  const secret = authSecretOrNull();
+  if (!secret) return null;
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "affhan.com";
+  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
+  return `${proto}://${host}${instagramCeoPath(instagramCeoKey(secret))}`;
 }

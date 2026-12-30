@@ -353,3 +353,65 @@ export function checkLine(a: Pick<InstagramAccountView, "checkState" | "checkedP
   const seen = `${num(a.checkedPosts ?? 0)} posts, ${num(a.checkedFollowers ?? 0)} followers`;
   return reaches(a.checkedPosts ?? 0, a.checkedFollowers ?? 0, r) ? `Done: checked ${day(a.checkedAt)}, ${seen}` : `Checked ${day(a.checkedAt)}: ${seen}`;
 }
+
+// ---- the CEO's page ----
+
+/** An account as the CEO's page shows it: the username, its counts and its check. Never a password or when it was saved. */
+export type InstagramCeoAccount = Pick<
+  InstagramAccountView,
+  "id" | "handle" | "posts" | "followers" | "reportedAt" | "checkState" | "checkedPosts" | "checkedFollowers" | "checkNote" | "checkedBy" | "checkedAt"
+>;
+
+/** A person on the CEO's page: their name and accounts, never their email. */
+export interface InstagramCeoPerson {
+  id: string;
+  name: string;
+  isActive: boolean;
+  tracker: boolean;
+  accounts: InstagramCeoAccount[];
+  prize: { amount: number; givenAt: string } | null;
+}
+
+/** The CEO's page (lib/instagram-ceo-token.ts): everyone, read-only. */
+export interface InstagramCeoView {
+  settings: Pick<InstagramSettingsView, "enabled" | "accountsPerPerson" | "postsPerAccount" | "followersPerAccount" | "prizeRupees" | "startsAt" | "endsAt">;
+  people: InstagramCeoPerson[];
+  readAt: string;
+}
+
+/** The board, cut down to what the CEO's page may carry to a browser that signed in as nobody. */
+export function ceoViewOf(board: InstagramBoardView): InstagramCeoView {
+  const s = board.settings;
+  return {
+    settings: {
+      enabled: s.enabled,
+      accountsPerPerson: s.accountsPerPerson,
+      postsPerAccount: s.postsPerAccount,
+      followersPerAccount: s.followersPerAccount,
+      prizeRupees: s.prizeRupees,
+      startsAt: s.startsAt,
+      endsAt: s.endsAt,
+    },
+    people: board.people.map((p) => ({
+      id: p.employeeId,
+      name: p.name,
+      isActive: p.isActive,
+      tracker: p.tracker,
+      accounts: p.accounts.map((a) => ({
+        id: a.id,
+        handle: a.handle,
+        posts: a.posts,
+        followers: a.followers,
+        reportedAt: a.reportedAt,
+        checkState: a.checkState,
+        checkedPosts: a.checkedPosts,
+        checkedFollowers: a.checkedFollowers,
+        checkNote: a.checkNote,
+        checkedBy: a.checkedBy,
+        checkedAt: a.checkedAt,
+      })),
+      prize: p.prize ? { amount: p.prize.amount, givenAt: p.prize.givenAt } : null,
+    })),
+    readAt: board.readAt,
+  };
+}

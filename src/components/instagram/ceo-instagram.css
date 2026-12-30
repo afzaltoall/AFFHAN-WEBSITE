@@ -1,0 +1,224 @@
+/*
+ * The CEO's Instagram page (CeoInstagramView): its opening, "Hello, CEO", and the board rising under it.
+ * Only opacity and transforms move. Under reduced motion there is no opening and nothing moves.
+ */
+
+.ceo-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  color: #1d1d1f;
+  cursor: pointer;
+  will-change: transform;
+}
+.ceo-intro[data-phase="leaving"] {
+  animation: ceo-lift 0.55s cubic-bezier(0.76, 0, 0.24, 1) forwards;
+}
+.ceo-intro[data-phase="done"] {
+  display: none;
+}
+
+/* A soft light behind the words, so the white is a room and not a flat page. */
+.ceo-intro::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(120vw, 1100px);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(closest-side, rgba(39, 168, 196, 0.1), rgba(39, 168, 196, 0) 70%);
+  opacity: 0;
+  animation: ceo-fade 1s ease-out 0.05s forwards;
+  pointer-events: none;
+}
+
+.ceo-intro-inner {
+  position: relative;
+  width: min(100% - 40px, 1120px);
+  text-align: center;
+}
+.ceo-intro[data-phase="leaving"] .ceo-intro-inner {
+  animation: ceo-sink 0.55s cubic-bezier(0.76, 0, 0.24, 1) forwards;
+}
+
+.ceo-mark {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.42em;
+  /* the spacing after the last letter too, so the line stays centred */
+  padding-left: 0.42em;
+  color: #6e6e73;
+  opacity: 0;
+  animation: ceo-rise 0.6s cubic-bezier(0.2, 0.7, 0.1, 1) 0.05s forwards;
+}
+
+.ceo-hello {
+  margin-top: 22px;
+  font-size: clamp(34px, 9.4vw, 80px);
+  font-weight: 600;
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+}
+.ceo-word {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: bottom;
+  padding: 0 0.04em 0.08em;
+}
+.ceo-word > span {
+  display: inline-block;
+  transform: translateY(105%);
+  animation: ceo-word 0.75s cubic-bezier(0.2, 0.75, 0.1, 1) forwards;
+}
+
+/* The name in the brand's colour, always on one line; on a phone on a line of its own under "Welcome,". */
+.ceo-name {
+  white-space: nowrap;
+  color: #176579;
+}
+@media (max-width: 639px) {
+  .ceo-name {
+    display: table;
+    margin: 0 auto;
+  }
+}
+
+.ceo-role {
+  margin-top: 12px;
+  font-size: clamp(13px, 1.6vw, 15px);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #27a8c4;
+  opacity: 0;
+  animation: ceo-rise 0.6s cubic-bezier(0.2, 0.7, 0.1, 1) 0.55s forwards;
+}
+
+.ceo-sub {
+  margin: 14px auto 0;
+  max-width: 30em;
+  font-size: clamp(15px, 2.4vw, 19px);
+  line-height: 1.5;
+  color: #48484a;
+  opacity: 0;
+  animation: ceo-rise 0.6s cubic-bezier(0.2, 0.7, 0.1, 1) 0.65s forwards;
+}
+
+.ceo-line {
+  position: relative;
+  margin: 34px auto 0;
+  width: min(220px, 60%);
+  height: 2px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: rgba(0, 0, 0, 0.08);
+  opacity: 0;
+  animation: ceo-fade 0.3s ease-out 0.7s forwards;
+}
+.ceo-line::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: scaleX(0);
+  transform-origin: left;
+  background: linear-gradient(90deg, #176579, #27a8c4);
+  animation: ceo-fill 1s cubic-bezier(0.45, 0, 0.2, 1) 0.75s forwards;
+}
+
+.ceo-skip {
+  position: absolute;
+  bottom: max(24px, env(safe-area-inset-bottom));
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 12px;
+  color: #86868b;
+  opacity: 0;
+  animation: ceo-fade 0.4s ease-out 0.8s forwards;
+}
+
+/* The board under it rises as the opening lifts. */
+.ceo-board {
+  opacity: 0;
+  transform: translateY(24px);
+}
+.ceo-board[data-shown="true"] {
+  animation: ceo-board 0.7s cubic-bezier(0.2, 0.7, 0.1, 1) 0.1s forwards;
+}
+/* Already seen today on this device (the page's first-paint script): no opening, the report at once. */
+html.ceo-seen .ceo-intro {
+  display: none;
+}
+html.ceo-seen .ceo-board {
+  opacity: 1;
+  transform: none;
+  animation: none;
+}
+
+@keyframes ceo-lift {
+  to {
+    transform: translateY(-100%);
+  }
+}
+@keyframes ceo-sink {
+  to {
+    transform: translateY(18vh);
+    opacity: 0;
+  }
+}
+@keyframes ceo-fade {
+  to {
+    opacity: 1;
+  }
+}
+@keyframes ceo-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes ceo-word {
+  to {
+    transform: none;
+  }
+}
+@keyframes ceo-fill {
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes ceo-board {
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* An account's panel opening under its person. */
+.ceo-open {
+  animation: ceo-rise 0.35s cubic-bezier(0.2, 0.7, 0.1, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ceo-intro {
+    display: none;
+  }
+  .ceo-board,
+  .ceo-board[data-shown="true"] {
+    opacity: 1;
+    transform: none;
+    animation: none;
+  }
+  .ceo-open {
+    animation: none;
+  }
+}

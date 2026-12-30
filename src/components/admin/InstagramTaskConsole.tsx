@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Search, UserPlus, X } from "lucide-react";
+import { ArrowLeft, Check, Link2, Search, UserPlus, X } from "lucide-react";
 import { CargoDatePicker } from "@/components/cargo/CargoDatePicker";
 import { InstagramBoard } from "@/components/instagram/InstagramBoard";
 import { card, field, fmtWhen, pillDark, pillPlain, sendJson, useEscape } from "@/components/instagram/instagram-ui";
@@ -20,7 +20,7 @@ const sfFont = {
  * maari access kudu"), and everyone, as HR's board shows them, with the prize to give. Its own page and its own tables,
  * apart from the Free China Trip's Employee tasks ("dont merge this task to employee task of china trip").
  */
-export function InstagramTaskConsole({ board }: { board: InstagramBoardView }) {
+export function InstagramTaskConsole({ board, ceoLink }: { board: InstagramBoardView; ceoLink: string | null }) {
   const router = useRouter();
   const [refreshing, startRefresh] = useTransition();
   const [busy, setBusy] = useState(false);
@@ -61,6 +61,7 @@ export function InstagramTaskConsole({ board }: { board: InstagramBoardView }) {
             <h1 className="text-2xl font-semibold tracking-tight">Instagram task</h1>
             <p className="text-[13px] text-[#86868b]">{instagramTaskLine(board.settings)} · every employee, HR too</p>
           </div>
+          {ceoLink && <CeoLinkButton link={ceoLink} />}
         </div>
 
         {error && (
@@ -284,3 +285,37 @@ function PickWindow({
 }
 
 export default InstagramTaskConsole;
+
+/**
+ * The CEO's link (the owner, 2026-12-30): the board, read-only, with no sign-in (app/admin/ceo/instagram/[key]).
+ * Copied here to send; anyone holding it sees names, usernames and counts, never an email or a password. Where the
+ * browser won't copy, the link shows in a box to copy by hand.
+ */
+function CeoLinkButton({ link }: { link: string }) {
+  const [copied, setCopied] = useState(false);
+  const [manual, setManual] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const t = window.setTimeout(() => setCopied(false), 2200);
+    return () => window.clearTimeout(t);
+  }, [copied]);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+    } catch {
+      setManual(true);
+    }
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {manual && <input readOnly value={link} onFocus={(e) => e.currentTarget.select()} autoFocus className={`${field} h-8 w-72 text-[12px]`} aria-label="The CEO's link" />}
+      <a href={link} target="_blank" rel="noopener noreferrer" className={pillPlain} title="The CEO's view: no sign-in, read only">
+        Open CEO view
+      </a>
+      <button type="button" onClick={() => void copy()} className={pillDark} title={link}>
+        {copied ? <Check size={14} /> : <Link2 size={14} />} {copied ? "Link copied" : "Copy CEO link"}
+      </button>
+    </div>
+  );
+}
