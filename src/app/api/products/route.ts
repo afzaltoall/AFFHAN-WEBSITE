@@ -6,6 +6,7 @@ import { primaryLeaves, resolveSearch, searchColourWhere, searchKindWhere, searc
 import { categoryLabel } from "@/lib/searchIntent";
 import { blockedCategoryIdSet, blockedProductIdList } from "@/lib/moderation";
 import { MODERATION_SENSITIVE_CACHE_CONTROL } from "@/lib/cacheTags";
+import { STORAGE_FIRST_CATEGORY, STORAGE_FIRST_IDS } from "@/lib/storage-first";
 
 import { HeroProduct, MappedProduct, CategoryLite, getCachedProductCount, getCachedCategoryProductCount, getCachedAllCategories, getHeroFeed } from "@/lib/products";
 
@@ -343,7 +344,63 @@ export async function GET(request: Request) {
             )
           : null;
 
-      const rowsQuery = useLateral
+      // Home Office Storage, browsed in its default order: the products checked
+      // as real storage come first (lib/storage-first.ts), newest first, then
+      // the rest of the category as before. The checked ones still there and
+      // visible are read as ids (a few thousand, by the primary key), so a page
+      // is a slice of them, the rest's query told to leave them out, or both.
+      // Any other category, a search, a chosen order or an anchor: unchanged.
+      const storageFirst =
+        categoryId === STORAGE_FIRST_CATEGORY &&
+        browseCatIds !== null &&
+        browseCatIds.length > 0 &&
+        !searching &&
+        idOrdered &&
+        sortBy !== "oldest" &&
+        !anchorId;
+      type Row = { id: number; name: string; imageUrl: string | null; category: string | null; categoryId: string | null };
+      const storageFirstRows = async (): Promise<Row[]> => {
+        const cats = Prisma.join(browseCatIds!);
+        const modAnd = moderationExclusion.length ? Prisma.sql`AND ${Prisma.join(moderationExclusion, " AND ")}` : Prisma.empty;
+        const firstIds = (
+          await prisma.$queryRaw<Array<{ id: number }>>(Prisma.sql`
+            SELECT p."id" FROM "Product" p
+            WHERE p."id" = ANY(${STORAGE_FIRST_IDS as number[]}::int[]) AND p."categoryId" IN (${cats}) ${modAnd}
+            ORDER BY p."id" DESC
+          `)
+        ).map((r) => r.id);
+        const pageFirst = firstIds.slice(skip, skip + limit);
+        const restTake = limit - pageFirst.length;
+        const restSkip = Math.max(0, skip - firstIds.length);
+        const notFirst = Prisma.sql`NOT (p."id" = ANY(${STORAGE_FIRST_IDS as number[]}::int[]))`;
+        const [firstRows, restRows] = await Promise.all([
+          pageFirst.length
+            ? prisma.$queryRaw<Row[]>(Prisma.sql`
+                SELECT p."id", p."name", p."imageUrl", p."category", p."categoryId"
+                FROM "Product" p WHERE p."id" = ANY(${pageFirst}::int[])
+              `)
+            : Promise.resolve([] as Row[]),
+          restTake <= 0
+            ? Promise.resolve([] as Row[])
+            : restSkip + restTake <= LATERAL_MAX_TAKE
+            ? prisma
+                .$queryRaw<Row[]>(buildLateralRows(browseCatIds!, restSkip + restTake, [...moderationExclusion, notFirst], true))
+                .then((r) => r.slice(restSkip))
+            : prisma.$queryRaw<Row[]>(Prisma.sql`
+                SELECT p."id", p."name", p."imageUrl", p."category", p."categoryId"
+                FROM "Product" p
+                WHERE p."categoryId" IN (${cats}) ${modAnd} AND ${notFirst}
+                ORDER BY p."id" DESC
+                LIMIT ${restTake} OFFSET ${restSkip}
+              `),
+        ]);
+        const byId = new Map(firstRows.map((r) => [r.id, r]));
+        return [...pageFirst.map((id) => byId.get(id)).filter((r): r is Row => Boolean(r)), ...restRows];
+      };
+
+      const rowsQuery = storageFirst
+        ? storageFirstRows()
+        : useLateral
         ? prisma
             .$queryRaw<Array<{ id: number; name: string; imageUrl: string | null; category: string | null; categoryId: string | null }>>(
               buildLateralRows(
