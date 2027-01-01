@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { verifyMobileSession } from "@/lib/mobile-auth";
+import { filterHidden } from "@/lib/productVisibility";
 
 export const dynamic = "force-dynamic";
 
@@ -27,10 +28,13 @@ export async function GET(request: Request) {
     if (idsOnly) {
       const rows = await prisma.productFavourite.findMany({
         where: { userId: user.id },
-        select: { productId: true },
+        select: { product: { select: { id: true, name: true, categoryId: true } } },
         take: FAVOURITE_LIMIT,
       });
-      return NextResponse.json({ ids: rows.map((r) => r.productId) });
+      // A product hidden since it was saved (moderation: its category, its name, its id) is never
+      // named back, in the hearts or in the list, exactly as /api/products would not show it.
+      const visible = await filterHidden(rows.flatMap((r) => (r.product ? [r.product] : [])));
+      return NextResponse.json({ ids: visible.map((p) => p.id) });
     }
 
     const rows = await prisma.productFavourite.findMany({
@@ -39,13 +43,14 @@ export async function GET(request: Request) {
       take: FAVOURITE_LIMIT,
       select: {
         createdAt: true,
-        product: { select: { id: true, name: true, imageUrl: true, category: true } },
+        product: { select: { id: true, name: true, imageUrl: true, category: true, categoryId: true } },
       },
     });
+    const shown = new Set((await filterHidden(rows.flatMap((r) => (r.product ? [r.product] : [])))).map((p) => p.id));
 
     return NextResponse.json({
       favourites: rows
-        .filter((r) => r.product)
+        .filter((r) => r.product && shown.has(r.product.id))
         .map((r) => ({
           savedAt: r.createdAt,
           id: r.product.id,

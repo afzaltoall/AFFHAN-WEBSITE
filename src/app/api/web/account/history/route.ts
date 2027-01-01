@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { verifyMobileSession } from "@/lib/mobile-auth";
+import { filterHidden } from "@/lib/productVisibility";
 
 export const dynamic = "force-dynamic";
 
@@ -32,17 +33,20 @@ export async function GET(request: Request) {
       select: {
         viewedAt: true,
         product: {
-          select: { id: true, name: true, imageUrl: true, category: true },
+          select: { id: true, name: true, imageUrl: true, category: true, categoryId: true },
         },
       },
     });
+    // A product hidden since it was opened (moderation: its category, its name, its id) drops out of the
+    // trail, exactly as /api/products would not show it.
+    const shown = new Set((await filterHidden(rows.flatMap((r) => (r.product ? [r.product] : [])))).map((p) => p.id));
 
     return NextResponse.json({
       // A product deleted by the nightly CJ re-sync takes its rows with it
       // (onDelete: Cascade), so `product` should always be present — the guard
       // is here so a half-applied migration cannot 500 the page.
       history: rows
-        .filter((r) => r.product)
+        .filter((r) => r.product && shown.has(r.product.id))
         .map((r) => ({
           viewedAt: r.viewedAt,
           id: r.product.id,
