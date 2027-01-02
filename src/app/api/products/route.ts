@@ -9,6 +9,7 @@ import { MODERATION_SENSITIVE_CACHE_CONTROL } from "@/lib/cacheTags";
 import { STORAGE_FIRST_CATEGORY, STORAGE_FIRST_IDS } from "@/lib/storage-first";
 import { appHiddenIdList, forClient, isAppClient } from "@/lib/app-hidden";
 import { isShowcase, showcaseSql } from "@/lib/showcase";
+import { SMOKING_CATEGORY } from "@/lib/smoking-category";
 
 import { HeroProduct, MappedProduct, CategoryLite, getCachedProductCount, getCachedCategoryProductCount, getCachedAllCategories, getHeroFeed } from "@/lib/products";
 
@@ -512,6 +513,8 @@ export async function GET(request: Request) {
       facets = facetRows
         .map((f) => ({ id: f.categoryId, cat: f.categoryId ? catById.get(f.categoryId) : undefined, count: Number(f.count) }))
         .filter((f): f is { id: string; cat: CategoryLite; count: number } => Boolean(f.id && f.cat))
+        // The app never offers Smoking Accessories as a chip (lib/smoking-category.ts); its products still come.
+        .filter((f) => !(forApp && f.id === SMOKING_CATEGORY))
         .map((f) => ({ id: f.id, name: f.cat.name, label: categoryLabel(f.cat.name, f.cat.parentName), parentName: f.cat.parentName, thumbnailUrl: f.cat.thumbnailUrl, count: f.count }));
       // Words that say whom it is for ("men's red button down shirt") are not
       // offered someone else's categories to narrow to: the owner's photo
@@ -607,8 +610,8 @@ export async function GET(request: Request) {
               empty: resolved.intent.empty,
               budget: resolved.intent.budget,
               quantity: resolved.intent.quantity,
-              primary: resolved.categories.primary.map((h) => ({ id: h.id, name: h.name, label: categoryLabel(h.name, h.path[h.path.length - 1]), total: h.total, path: h.path })),
-              related: resolved.categories.related.slice(0, 8).map((h) => ({ id: h.id, name: h.name, total: h.total })),
+              primary: resolved.categories.primary.filter((h) => !(forApp && h.id === SMOKING_CATEGORY)).map((h) => ({ id: h.id, name: h.name, label: categoryLabel(h.name, h.path[h.path.length - 1]), total: h.total, path: h.path })),
+              related: resolved.categories.related.filter((h) => !(forApp && h.id === SMOKING_CATEGORY)).slice(0, 8).map((h) => ({ id: h.id, name: h.name, total: h.total })),
               loose: looseMatch,
             }
           : null,

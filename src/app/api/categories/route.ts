@@ -6,6 +6,8 @@ import { TAG_CATEGORIES, TAG_PRODUCTS, MODERATION_SENSITIVE_CACHE_CONTROL } from
 import { cachedOnce } from "@/lib/cachedOnce";
 import { sumProductCounts } from "@/lib/categoryCounts";
 import { readSnapshotNow } from "@/lib/snapshotStore";
+import { isAppClient } from "@/lib/app-hidden";
+import { SMOKING_CATEGORY } from "@/lib/smoking-category";
 
 export const dynamic = "force-dynamic";
 
@@ -35,7 +37,10 @@ const getCachedCategories = cachedOnce(
   { revalidate: 3600, tags: [TAG_CATEGORIES, TAG_PRODUCTS] }
 );
 
-export async function GET() {
+export async function GET(request?: Request) {
+  // The app (client=app) never lists Smoking Accessories (lib/smoking-category.ts); the website does.
+  // Server code (the homepage, rankings, search) calls this with no request: the website's full list.
+  const forApp = request ? isAppClient(request) : false;
   // Retry the transient concurrent-cache race (see products route) before 500.
   let lastError: unknown = null;
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -54,7 +59,7 @@ export async function GET() {
       return NextResponse.json(
         {
           success: true,
-          data: cached.data,
+          data: forApp ? cached.data.filter((c) => c.id !== SMOKING_CATEGORY && c.parentId !== SMOKING_CATEGORY) : cached.data,
           totalCount: cached.totalCount,
         },
         {

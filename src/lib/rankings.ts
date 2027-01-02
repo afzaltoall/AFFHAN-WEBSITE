@@ -5,6 +5,7 @@ import { blockedCategoryIdSet, blockedProductIdList } from "@/lib/moderation";
 import { TAG_CATEGORIES, TAG_PRODUCTS } from "@/lib/cacheTags";
 import { kindPattern } from "@/lib/kindPattern";
 import { showcaseSql } from "@/lib/showcase";
+import { SMOKING_CATEGORY } from "@/lib/smoking-category";
 import { getCachedAllCategories as getCatalogueCategories } from "@/lib/products";
 
 // ---------------------------------------------------------------------------
@@ -150,7 +151,8 @@ const getCachedRankingList = unstable_cache(
     // other surface uses the descendant-aware set; this one did not.
     const blockedCats = blockedCategoryIdSet(allCats);
     const scopedIds = leafCounts
-      .filter((lc) => catById.has(lc.categoryId) && !blockedCats.has(lc.categoryId))
+      // Smoking Accessories is never ranked (lib/smoking-category.ts): Top Ranking is a showcase.
+      .filter((lc) => catById.has(lc.categoryId) && !blockedCats.has(lc.categoryId) && lc.categoryId !== SMOKING_CATEGORY)
       .map((lc) => lc.categoryId);
     const groupIds = scopedIds;
 
