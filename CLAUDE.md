@@ -85,6 +85,12 @@ Removal of such items is therefore per-product, after someone looks at the pictu
 - The app adds `client=app` to every call (AFFHAN-FLUTTER `Api.uri`), in the address, not a header, as the edge cache keys by the address. For it, `/api/products` (every query, the hero feed), `/products/<id>/` (404), suggestions, photo search, rankings, favourites, history and the product notifications leave the ids out. Category counts are not app-filtered.
 - Changing the list is a website deploy; `tests/security/app-hidden.test.mjs` holds the rules.
 
+### Showcases never show smoking, lighters, weapons or revealing photos (2027-01-02)
+- **A showcase** is a place the shop picks products for the customer: the website's hero and homepage draws, Top Ranking, and the app's home feeds, rows, store banners and pages and Start a Business kits (the app sends `view=showcase` on every `Catalogue.products` call). Search, a category's own list page and a product's page are not showcases and keep every product. (The owner, over "The Storage Room" showing a lighter with a burning cigarette, a slingshot, tattoo kit and a revealing dress.)
+- **Two rules** (`src/lib/showcase.ts`): the ids in `src/lib/showcase-hidden-ids.json` and `app-hidden-ids.json` are never shown; and from Home Office Storage only its checked storage, `src/lib/storage-first.ts` (1,783 ids: the 2,833 checked "kept", less 971 smoking goods on the lists, 78 more smoking names and one unclear). Ids only; a photo seen later is added by id.
+- **Home Office Storage browsed, or asked for by its own name** (`q` "home office storage", alone or with the category): the storage comes first, the rest after it, nothing hidden. It used to be a search, the category's newest.
+- The homepage draws pick the rules up at the next refresh (`/api/cron/refresh/?force=1` after a deploy); the hero filters its stored pool on every request. `tests/security/showcase.test.mjs`.
+
 ### Category thumbnails — one script owns this (2026-09-10)
 `scripts/assign_category_thumbnails.mjs --apply` assigns every category's picture. The rule: **deterministic** (lowest product id, never newest, so a re-sync does not change the picture), **bottom-up** (leaves claim before parents), and **claim-and-exclude** — an image belongs to exactly one category, so a parent and its child can never show the same photo. It is idempotent: a second run reports 0 changes. Products hidden by name (`isBlockedName`) are never a candidate (2026-10-30): once Swimming's visible swimwear went to ModerationLog, its lowest id left was a name-hidden bikini.
 

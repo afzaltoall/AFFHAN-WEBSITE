@@ -9,6 +9,7 @@ import { preferredCategoryIds } from "@/lib/products";
 import { readSnapshot } from "@/lib/snapshotStore";
 import { categoryLabel } from "@/lib/searchIntent";
 import { kindPattern } from "@/lib/kindPattern";
+import { showcaseSql } from "@/lib/showcase";
 
 /**
  * The homepage's category grid (the owner's plan of 2026-10-08, after
@@ -200,6 +201,7 @@ async function picturesIn(categoryIds: string[], perCategory: number) {
       SELECT p."categoryId", p."id", p."imageUrl" FROM "Product" p
       WHERE p."categoryId" = c.id AND p."isBlockedName" = false AND p."imageUrl" IS NOT NULL
         ${blocked ? Prisma.sql`AND p."id" NOT IN (${Prisma.join(blocked)})` : Prisma.empty}
+        AND ${showcaseSql()}
       ORDER BY p."id" DESC
       LIMIT ${perCategory}
     ) x`);
@@ -282,6 +284,7 @@ async function productsAt(places: Place[]): Promise<(PlacedProduct | undefined)[
         SELECT p."id", p."name", p."imageUrl", p."categoryId", p."allImages" FROM "Product" p
         WHERE p."categoryId" = c.id AND p."isBlockedName" = false AND p."imageUrl" IS NOT NULL
           ${blocked ? Prisma.sql`AND p."id" NOT IN (${Prisma.join(blocked)})` : Prisma.empty}
+          AND ${showcaseSql()}
         ORDER BY p."id" DESC
         LIMIT CASE WHEN c.m = '' THEN c.k + 1 ELSE ${MATCH_SCAN}::int END
       ) s

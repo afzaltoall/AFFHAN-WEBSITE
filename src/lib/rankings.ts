@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { blockedCategoryIdSet, blockedProductIdList } from "@/lib/moderation";
 import { TAG_CATEGORIES, TAG_PRODUCTS } from "@/lib/cacheTags";
 import { kindPattern } from "@/lib/kindPattern";
+import { showcaseSql } from "@/lib/showcase";
 import { getCachedAllCategories as getCatalogueCategories } from "@/lib/products";
 
 // ---------------------------------------------------------------------------
@@ -229,6 +230,9 @@ const getCachedRankingList = unstable_cache(
               FROM "Product"
               WHERE "categoryId" = c."categoryId" AND "isBlockedName" = false AND "imageUrl" IS NOT NULL
                 ${blockedIdsClause}
+                -- A showcase: no smoking, lighters, weapons or revealing finds, and from
+                -- Home Office Storage only its checked storage (lib/showcase.ts).
+                AND ${showcaseSql('"Product"')}
               ORDER BY "id" ${dir}
               LIMIT ${RANK_SCAN}
             ) s

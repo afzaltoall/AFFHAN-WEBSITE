@@ -8,6 +8,7 @@ import { blockedCategoryIdSet, blockedProductIdList } from "@/lib/moderation";
 import { MODERATION_SENSITIVE_CACHE_CONTROL } from "@/lib/cacheTags";
 import { STORAGE_FIRST_CATEGORY, STORAGE_FIRST_IDS } from "@/lib/storage-first";
 import { appHiddenIdList, forClient, isAppClient } from "@/lib/app-hidden";
+import { isShowcase, showcaseSql } from "@/lib/showcase";
 
 import { HeroProduct, MappedProduct, CategoryLite, getCachedProductCount, getCachedCategoryProductCount, getCachedAllCategories, getHeroFeed } from "@/lib/products";
 
@@ -69,9 +70,20 @@ export async function GET(request: Request) {
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       const { searchParams } = new URL(request.url);
-    const query = searchParams.get("q");
+    const askedQuery = searchParams.get("q");
     const category = searchParams.get("category");
-    const categoryId = searchParams.get("categoryId");
+    const askedCategoryId = searchParams.get("categoryId");
+    // Home Office Storage asked for by its own name (the app's rows send the
+    // category with its name as q; a search typed the same way) is browsed as
+    // the category, so its checked storage comes first and the rest after it
+    // (the owner, 2027-01-02). As a search it listed the category's newest,
+    // ashtrays and lighters among them.
+    const namesStorage =
+      !!askedQuery &&
+      askedQuery.trim().replace(/\s+/g, " ").toLowerCase() === "home office storage" &&
+      (!askedCategoryId || askedCategoryId === STORAGE_FIRST_CATEGORY);
+    const query = namesStorage ? null : askedQuery;
+    const categoryId = namesStorage ? STORAGE_FIRST_CATEGORY : askedCategoryId;
     const sortBy = searchParams.get("sortBy");
     const getChips = searchParams.get("getChips");
 
@@ -137,6 +149,13 @@ export async function GET(request: Request) {
     const forApp = isAppClient(searchParams);
     if (forApp) {
       moderationExclusion.push(Prisma.sql`p."id" NOT IN (${Prisma.join(appHiddenIdList())})`);
+    }
+    // A showcase (view=showcase: the app's home feeds, rows, store banners and
+    // kits) never shows smoking, lighters, weapons or revealing finds, and from
+    // Home Office Storage only its checked storage (lib/showcase.ts).
+    const showcase = isShowcase(searchParams);
+    if (showcase) {
+      moderationExclusion.push(showcaseSql());
     }
 
     // All conditions reference ONLY the Product `p`.

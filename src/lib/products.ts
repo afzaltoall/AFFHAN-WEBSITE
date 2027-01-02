@@ -5,6 +5,7 @@ import { TAG_CATEGORIES, TAG_PRODUCTS } from "@/lib/cacheTags";
 import { cachedOnce } from "@/lib/cachedOnce";
 import { sumProductCounts } from "@/lib/categoryCounts";
 import { readSnapshot } from "@/lib/snapshotStore";
+import { showcaseAllows, showcaseSql } from "@/lib/showcase";
 
 export type HeroProduct = {
   id: number;
@@ -120,6 +121,7 @@ export async function computeHeroPool(sourceCatIds: string[]): Promise<HeroProdu
           WHERE "categoryId" = c.id
             AND "isBlockedName" = false
             AND "imageUrl" IS NOT NULL
+            AND ${showcaseSql('"Product"')}
           ORDER BY "id" DESC
           LIMIT 6
         ) p
@@ -154,7 +156,8 @@ export async function getHeroFeed(limit: number, excludeIds: number[] = []) {
   const pool = await getHeroPool();
   if (pool.length > 0) {
     const exclude = new Set(excludeIds);
-    const available = exclude.size ? pool.filter((r) => !exclude.has(r.id)) : pool;
+    // A showcase: the pool stored before lib/showcase.ts may still hold what it leaves out.
+    const available = pool.filter((r) => !exclude.has(r.id) && showcaseAllows(r));
     const rows: HeroProduct[] = shuffle(available).slice(0, limit);
 
     products = rows.map((r: HeroProduct) => ({
