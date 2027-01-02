@@ -20,6 +20,7 @@ import {
 } from "@/lib/imageSearch";
 import { checkImageSearchRateLimit, limiterUnavailable, limitReached } from "@/lib/rate-limit";
 import { verifyMobileSession } from "@/lib/mobile-auth";
+import { isAppClient, isAppHidden } from "@/lib/app-hidden";
 
 export const dynamic = "force-dynamic";
 /** Vision call plus a catalogue query. Comfortably inside the Hobby limit, but
@@ -44,6 +45,8 @@ const SHOWN = 24;
  */
 async function searchFor(query: string, origin: string): Promise<Found> {
   const params = new URLSearchParams({ q: query, limit: String(SHOWN), page: "1", sortBy: "relevance", getChips: "true" });
+  // The app's search leaves out the app's hidden ids (lib/app-hidden.ts), as its lists do.
+  if (isAppClient(origin)) params.set("client", "app");
   const res = await searchProducts(new Request(new URL(`/api/products?${params}`, origin)));
   const j = (await res.json()) as {
     data?: { id: number; name: string; imageUrl: string | null; category: string | null; categoryRef?: { name: string | null } | null }[];
@@ -218,7 +221,7 @@ export async function POST(request: NextRequest) {
   if (candidates.length) {
     try {
       const found = await prisma.product.findFirst({ where: { OR: candidates }, include: { categoryRef: true } });
-      if (found && !isNameBlocked(found.name) && !isCategoryBlocked(found.categoryRef?.name ?? null)) {
+      if (found && !isNameBlocked(found.name) && !isCategoryBlocked(found.categoryRef?.name ?? null) && !(isAppClient(request) && isAppHidden(found.id))) {
         exact = { id: found.id, name: found.name, imageUrl: found.imageUrl, category: found.categoryRef?.name ?? found.category, categoryName: found.categoryRef?.name ?? null };
       }
     } catch (err) {

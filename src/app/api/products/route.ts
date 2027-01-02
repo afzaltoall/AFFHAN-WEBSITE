@@ -7,6 +7,7 @@ import { categoryLabel } from "@/lib/searchIntent";
 import { blockedCategoryIdSet, blockedProductIdList } from "@/lib/moderation";
 import { MODERATION_SENSITIVE_CACHE_CONTROL } from "@/lib/cacheTags";
 import { STORAGE_FIRST_CATEGORY, STORAGE_FIRST_IDS } from "@/lib/storage-first";
+import { appHiddenIdList, forClient, isAppClient } from "@/lib/app-hidden";
 
 import { HeroProduct, MappedProduct, CategoryLite, getCachedProductCount, getCachedCategoryProductCount, getCachedAllCategories, getHeroFeed } from "@/lib/products";
 
@@ -131,6 +132,12 @@ export async function GET(request: Request) {
     if (blockedProductIds) {
       moderationExclusion.push(Prisma.sql`p."id" NOT IN (${Prisma.join(blockedProductIds)})`);
     }
+    // The app (client=app) also leaves out smoking and weapons products (lib/app-hidden.ts); the website keeps them.
+    // In moderationExclusion, so every query below (counts, facets, the LATERAL fast path) leaves them out too.
+    const forApp = isAppClient(searchParams);
+    if (forApp) {
+      moderationExclusion.push(Prisma.sql`p."id" NOT IN (${Prisma.join(appHiddenIdList())})`);
+    }
 
     // All conditions reference ONLY the Product `p`.
     // conditions       = final filtered query (search + category + anchor)
@@ -243,7 +250,9 @@ export async function GET(request: Request) {
       const excludeParam = searchParams.get('excludeIds');
       const excludeIds = excludeParam ? excludeParam.split(',').map(id => parseInt(id, 10)).filter(id => !isNaN(id)) : [];
 
-      const result = await getHeroFeed(limit, excludeIds);
+      // The hero's pool is the daily refresh's; for the app its hidden ids
+      // are left out before the draw, so a page stays full.
+      const result = await getHeroFeed(limit, forApp ? [...excludeIds, ...appHiddenIdList()] : excludeIds);
       products = result.products;
       total = result.total;
     } else {
@@ -565,7 +574,7 @@ export async function GET(request: Request) {
     return NextResponse.json(
       {
         success: true,
-        data: products,
+        data: forClient(products, forApp),
         facets,
         // How the query was read, for the results page to say so: what was
         // searched (and what was typed, if a typo was corrected), the budget

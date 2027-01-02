@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCachedRankings, DEFAULT_GROUP_LIMIT } from "@/lib/rankings";
 import { MODERATION_SENSITIVE_CACHE_CONTROL } from "@/lib/cacheTags";
+import { forClient, isAppClient } from "@/lib/app-hidden";
 
 // Thin wrapper over src/lib/rankings.ts. The query and its cache live there
 // so that /rankings/ can server-render its first screen by calling the same
@@ -20,7 +21,11 @@ export async function GET(request: Request) {
       Math.max(1, parseInt(searchParams.get("limit") || String(DEFAULT_GROUP_LIMIT), 10) || DEFAULT_GROUP_LIMIT)
     );
 
-    const payload = await getCachedRankings(tab, offset, limit, parentId);
+    const ranked = await getCachedRankings(tab, offset, limit, parentId);
+    // The app leaves out its hidden ids (lib/app-hidden.ts); a card left with none is dropped.
+    const payload = isAppClient(searchParams)
+      ? { ...ranked, groups: ranked.groups.map((g) => ({ ...g, products: forClient(g.products, true) })).filter((g) => g.products.length > 0) }
+      : ranked;
     // The edge cache in front of unstable_cache, for the same reason the
     // categories route has one: force-dynamic still wakes the function and
     // re-serialises the body for every caller.

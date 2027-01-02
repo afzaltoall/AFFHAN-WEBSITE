@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { isCategoryBlocked } from "@/lib/moderation";
 import { MODERATION_SENSITIVE_CACHE_CONTROL } from "@/lib/cacheTags";
 import { categoryCard, resolveSearch, suggestProducts, suggestText } from "@/lib/searchServer";
+import { forClient, isAppClient } from "@/lib/app-hidden";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +25,10 @@ export async function GET(request: NextRequest) {
   if (!q.trim()) return NextResponse.json({ categories: [], products: [], suggestions: [], completions: [] });
   try {
     const r = await resolveSearch(q, { typing: true });
-    const [products, text] = await Promise.all([suggestProducts(r, 7), suggestText(q, 8)]);
+    // The app leaves out its hidden ids (lib/app-hidden.ts): a few more are asked for, so it still shows seven.
+    const forApp = isAppClient(request.nextUrl.searchParams);
+    const [found, text] = await Promise.all([suggestProducts(r, forApp ? 14 : 7), suggestText(q, 8)]);
+    const products = forClient(found, forApp).slice(0, 7);
     const categories = (await Promise.all(text.categories.map((c) => categoryCard(c.id))))
       .filter((c): c is NonNullable<typeof c> => !!c && !isCategoryBlocked(c.name) && !isCategoryBlocked(c.parentName))
       .slice(0, 6);

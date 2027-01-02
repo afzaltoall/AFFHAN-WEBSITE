@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { getCdnUrl } from "@/lib/cdn";
 import { blockedCategoryIdSet, blockedProductIdList } from "@/lib/moderation";
+import { appHiddenIdList } from "@/lib/app-hidden";
 import { readSnapshotNow } from "@/lib/snapshotStore";
 import type { HeroProduct } from "@/lib/products";
 import {
@@ -90,7 +91,8 @@ export async function runProductNews(opts: { now?: Date; dryRun?: boolean; budge
   const categories = await prisma.category.findMany({ select: { id: true, name: true, parentId: true } });
   const byId = new Map<string, Category>(categories.map((c) => [c.id, c]));
   const blockedCats = blockedCategoryIdSet(categories);
-  const blockedProducts = blockedProductIdList() ?? [];
+  // These go only to the app, so its hidden ids (lib/app-hidden.ts) are never picked either.
+  const blockedProducts = [...(blockedProductIdList() ?? []), ...appHiddenIdList()];
   const shown = (p: { id: number; name: string; imageUrl?: string | null; categoryId: string | null }) =>
     readableName(p.name) && !!p.imageUrl && !(p.categoryId && blockedCats.has(p.categoryId)) && !blockedProducts.includes(p.id);
   const popularPool: Pick[] = ((await readSnapshotNow<HeroProduct[]>("hero-pool", "current")) ?? [])

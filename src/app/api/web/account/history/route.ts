@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { verifyMobileSession } from "@/lib/mobile-auth";
 import { filterHidden } from "@/lib/productVisibility";
+import { forClient, isAppClient } from "@/lib/app-hidden";
 
 export const dynamic = "force-dynamic";
 
@@ -39,7 +40,8 @@ export async function GET(request: Request) {
     });
     // A product hidden since it was opened (moderation: its category, its name, its id) drops out of the
     // trail, exactly as /api/products would not show it.
-    const shown = new Set((await filterHidden(rows.flatMap((r) => (r.product ? [r.product] : [])))).map((p) => p.id));
+    // The app also leaves out its hidden ids (lib/app-hidden.ts).
+    const shown = new Set(forClient(await filterHidden(rows.flatMap((r) => (r.product ? [r.product] : []))), isAppClient(request)).map((p) => p.id));
 
     return NextResponse.json({
       // A product deleted by the nightly CJ re-sync takes its rows with it

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "../../../../lib/prisma";
 import { isProductHidden } from "@/lib/productVisibility";
+import { isAppClient, isAppHidden } from "@/lib/app-hidden";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +33,12 @@ export async function GET(
     const productId = parseInt(id, 10);
     if (isNaN(productId)) {
       return new NextResponse("Invalid ID", { status: 400 });
+    }
+
+    // The app hides its list (lib/app-hidden.ts) behind a link too; the
+    // website still answers for it.
+    if (isAppClient(request) && isAppHidden(productId)) {
+      return new NextResponse("Not Found", { status: 404 });
     }
 
     const product = await prisma.product.findUnique({

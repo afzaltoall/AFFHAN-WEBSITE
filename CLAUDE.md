@@ -80,6 +80,11 @@ Removal of such items is therefore per-product, after someone looks at the pictu
 
 **`ModerationLog` is authoritative, not a log.** It records every product removed after review. Nothing re-imports products now, so a removal stays removed; **any future import must skip every `cjPid` recorded there**, as the old nightly sync did (before it learned to, it re-created everything removed for its photograph).
 
+### What the app hides and the website shows (2027-01-02, Plan A)
+- **The app hides the smoking and weapons products; the website still shows them** (the owner, for the Play release). The list is ids only, `src/lib/app-hidden-ids.json` (697 smoking + 326 weapons), read by `src/lib/app-hidden.ts`; no name rule.
+- The app adds `client=app` to every call (AFFHAN-FLUTTER `Api.uri`), in the address, not a header, as the edge cache keys by the address. For it, `/api/products` (every query, the hero feed), `/products/<id>/` (404), suggestions, photo search, rankings, favourites, history and the product notifications leave the ids out. Category counts are not app-filtered.
+- Changing the list is a website deploy; `tests/security/app-hidden.test.mjs` holds the rules.
+
 ### Category thumbnails — one script owns this (2026-09-10)
 `scripts/assign_category_thumbnails.mjs --apply` assigns every category's picture. The rule: **deterministic** (lowest product id, never newest, so a re-sync does not change the picture), **bottom-up** (leaves claim before parents), and **claim-and-exclude** — an image belongs to exactly one category, so a parent and its child can never show the same photo. It is idempotent: a second run reports 0 changes. Products hidden by name (`isBlockedName`) are never a candidate (2026-10-30): once Swimming's visible swimwear went to ModerationLog, its lowest id left was a name-hidden bikini.
 
