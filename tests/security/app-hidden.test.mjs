@@ -7,12 +7,12 @@ import { readFileSync } from "node:fs";
 
 const read = (f) => readFileSync(f, "utf8");
 
-test("the list holds the 697 smoking and 326 weapons ids, numbers only", () => {
+test("the list holds the 1011 smoking and 359 weapons ids, numbers only", () => {
   const j = JSON.parse(read("src/lib/app-hidden-ids.json"));
-  assert.equal(j.smoking.length, 697);
-  assert.equal(j.weapons.length, 326);
+  assert.equal(j.smoking.length, 1011);
+  assert.equal(j.weapons.length, 359);
   for (const id of [...j.smoking, ...j.weapons]) assert.ok(Number.isInteger(id) && id > 0);
-  assert.equal(new Set([...j.smoking, ...j.weapons]).size, 1023, "no id in both lists");
+  assert.equal(new Set([...j.smoking, ...j.weapons]).size, 1370, "no id in both lists");
 });
 
 test("the app is told apart by the address, never a header", () => {

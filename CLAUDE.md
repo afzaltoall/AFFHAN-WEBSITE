@@ -81,7 +81,7 @@ Removal of such items is therefore per-product, after someone looks at the pictu
 **`ModerationLog` is authoritative, not a log.** It records every product removed after review. Nothing re-imports products now, so a removal stays removed; **any future import must skip every `cjPid` recorded there**, as the old nightly sync did (before it learned to, it re-created everything removed for its photograph).
 
 ### What the app hides and the website shows (2027-01-02, Plan A)
-- **The app hides the smoking and weapons products; the website still shows them** (the owner, for the Play release). The list is ids only, `src/lib/app-hidden-ids.json` (697 smoking + 326 weapons), read by `src/lib/app-hidden.ts`; no name rule.
+- **The app hides the smoking and weapons products; the website still shows them** (the owner, for the Play release). The list is ids only, `src/lib/app-hidden-ids.json` (1,011 smoking + 359 weapons, 1,370; groups S and G of the 2027-01-02 whole-catalogue scan added the same day on the owner's yes, its other groups (slingshots, bows, nunchaku, swords, self-defence tools and knives, airgun compressors) left visible by the owner), read by `src/lib/app-hidden.ts`; no name rule.
 - The app adds `client=app` to every call (AFFHAN-FLUTTER `Api.uri`), in the address, not a header, as the edge cache keys by the address. For it, `/api/products` (every query, the hero feed), `/products/<id>/` (404), suggestions, photo search, rankings, favourites, history and the product notifications leave the ids out. Category counts are not app-filtered.
 - Changing the list is a website deploy; `tests/security/app-hidden.test.mjs` holds the rules.
 
